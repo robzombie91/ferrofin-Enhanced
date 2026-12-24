@@ -99,6 +99,9 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
     if file.starts_with("media-tags/") || file.starts_with("discovery-filter-profiles") {
         return portable_request(req, user, file);
     }
+    if let Some(id) = file.strip_prefix("bookmark.json/") {
+        return bookmark_edit(req, user, id).map_or_else(error, json_response);
+    }
     if !compat::valid_doc(file) {
         return error(404);
     }
@@ -136,6 +139,8 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
     }
 }
 
+include!("features.rs");
+
 fn handle(req: &PluginRequest) -> PluginResponse {
     let path = req.path.as_str();
     if matches!(
@@ -147,6 +152,15 @@ fn handle(req: &PluginRequest) -> PluginResponse {
             | "/ElsewhereBrandingIcon"
     ) {
         return branding_request(req);
+    }
+    if req.path == "/quality-tag-images"
+        || req.path.starts_with("/quality-tag-images/")
+        || req.path.starts_with("/quality-tag-image/")
+    {
+        return quality_request(req).unwrap_or_else(error);
+    }
+    if let Some(file) = path.strip_prefix("/logo/w92/") {
+        return logo(req, file).unwrap_or_else(error);
     }
     let version = env!("CARGO_PKG_VERSION");
     if req.method == "GET" {
@@ -160,9 +174,10 @@ fn handle(req: &PluginRequest) -> PluginResponse {
                     .map_or_else(|| error(400), |body| binary("application/javascript", body))
             }
             "/public-config" => {
-                return json_response(compat::public(
+                return json_response(client_config(
                     &compat::config(&host::get_config()),
                     req.is_authenticated,
+                    req.is_admin,
                 ))
             }
             _ => {}
@@ -174,6 +189,9 @@ fn handle(req: &PluginRequest) -> PluginResponse {
     let Some(user) = req.user_id.as_deref().filter(|s| !s.is_empty()) else {
         return error(403);
     };
+    if let Some(reply) = feature_request(req, user) {
+        return reply;
+    }
     if let Some(route) = path.strip_prefix("/tmdb/") {
         return tmdb_request(req, route);
     }
@@ -201,7 +219,7 @@ fn handle(req: &PluginRequest) -> PluginResponse {
             let groups: Value =
                 serde_json::from_slice(resources::required("/js/component-groups.json")).unwrap();
             json_response(
-                json!({"Version":version,"UserId":user,"PublicConfig":compat::public(&config,true),
+                json!({"Version":version,"UserId":user,"ActiveStreamsAllowed":streams_allowed(&config,user,req.is_admin),"PublicConfig":client_config(&config,true,req.is_admin),
                 "PrivateConfig":services::private(&config,req.is_admin),"HasPluginPages":false,"HasCustomTabs":false,"UserSettings":docs,
                 "ComponentScripts":scripts,"ComponentGroups":groups["groups"]}),
             )
@@ -222,7 +240,7 @@ fn handle(req: &PluginRequest) -> PluginResponse {
         | "/arr/validate/sonarr"
         | "/arr/validate/radarr"
         | "/jellyseerr/validate" => service_request(req),
-        "/usage/fields" => json_response(json!([])),
+
         "/usage/preview" => json_response(json!({"enabled":false})),
         "/host-compat" => json_response(json!({"pluginVersion":version,"host":"Ferrofin"})),
         _ => error(404),

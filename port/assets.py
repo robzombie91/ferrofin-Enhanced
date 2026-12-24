@@ -24,6 +24,66 @@ def library_adapter(path, source):
 
 def content(path):
     source=path.read_text(encoding='utf-8-sig')
+    if path==root/'Configuration/admin/sections.js':
+        start=source.index("                { id: 'activeStreamsEnabled'")
+        source=source[:start]+"{ type:'custom', html:"+json.dumps(Path('port/server-key.html').read_text())+"},\n"+source[start:]
+    if path==root/'js/plugin.js':
+        i=source.index('    const JE = window.JellyfinEnhanced;')
+        j=source.index('\n',i)
+        source=source[:j]+'\n'+Path('port/native.js').read_text()+source[j:]
+    if path.parent.name=='discovery' and path.name in ['collection-discovery.js','genre-discovery.js','network-discovery.js','person-discovery.js']:
+        source,n=re.subn(r'fetchWithManagedRequest\(`/JellyfinEnhanced/(?:boxset|genre|studio|person)/\$\{(\w+)\}`, \{ signal \}\)',r'JE.ferrofinLibrary.detail(\1)',source)
+        assert n==1,path
+    if path.name=='activity-page.js':
+        source=source.replace('JE.core.api.plugin(`/activity?limit=${FEED_LIMIT}`)','JE.ferrofinLibrary.activity(FEED_LIMIT)')
+    if path.name=='statustags.js':
+        i=source.rindex('ApiClient.ajax(',0,source.index("ApiClient.getUrl('JellyfinEnhanced/status-tags/series'"))
+        j=source.index('});',i)+2
+        source=source[:i]+'JE.ferrofinLibrary.series(batch)'+source[j:]
+    if path.name=='peopletags.js':
+        source=source.replace('JE.core.api.plugin(path, { signal, skipRetry: true })','JE.ferrofinLibrary.people(ids)')
+        source=source.replace('JE.core.api.plugin(peopleInfoPath(chunk), { signal: ctl.signal, skipRetry: true })','JE.ferrofinLibrary.people(chunk)')
+    if path.name=='calendar-page-data.js':
+        i=source.index('const data = await JE.core.api.plugin("/arr/calendar/user-data"')
+        j=source.index('});',i)+3
+        source=source[:i]+'const data = await JE.ferrofinLibrary.calendar(eventsToCheck);'+source[j:]
+        i=source.index('        const params = new URLSearchParams();',source.index('const lookup = async (providers, types)'))
+        j=source.index('          return itemId || null;',i)
+        source=source[:i]+'        try {\n          const itemId = await JE.ferrofinLibrary.provider(providers, types);\n'+source[j:]
+    if path==root/'js/enhanced/spoilerguard/state.js':
+        i=source.index('        const result = await request(`/spoiler-blur/movies/')
+        j=source.index('    };',i)
+        source=source[:i]+'        return JE.ferrofinLibrary.inCollection(id, enabledCollections);\n'+source[j:]
+    if path.name=='features-details-media-info.js':
+        i=source.rindex('ApiClient.ajax({',0,source.index('/JellyfinEnhanced/audio-language-tags'))
+        j=source.index(': Promise.resolve({})',i)
+        source=source[:i]+'JE.ferrofinLibrary.languageTags(unknown)\n                    '+source[j:]
+    if path.name=='75-extras.js':
+        i=source.index("const url = ApiClient.getUrl('/JellyfinEnhanced/mdblist-ratings/account-status'")
+        j=source.index("if (statusIndicator)",i)
+        source=source[:i]+"""const url = ApiClient.getUrl('/JellyfinEnhanced/mdblist-ratings/account-status');
+                const status = await ApiClient.ajax({type:'POST',url,data:JSON.stringify({apiKey}),contentType:'application/json',dataType:'json'});
+                """+source[j:]
+    if path.name=='requests-page-render-cards.js':
+        source=source.replace('ARR_LINKS_BATCH_MAX_IDS = 100;', 'ARR_LINKS_BATCH_MAX_IDS = 6;')
+    if path.name=='25-arr-instances.js':
+        i=source.index("ApiClient.getUrl('/JellyfinEnhanced/jellyfin-urls')")
+        a=source.rindex("ApiClient.ajax({",0,i)
+        b=source.index(".catch(",i)
+        source=source[:a]+"Promise.resolve({externalUrl:ApiClient.serverAddress?.() || location.origin, internalUrl:'http://ferrofin:8096'})"+source[b:]
+    if path.name=='ui-badges.js':
+        source=source.replace('const PROVIDER_BATCH_MAX = 100;', 'const PROVIDER_BATCH_MAX = 5;')
+    if path==root/'js/jellyseerr/api.js':
+        source=source.replace('MOVIE_COLLECTIONS_IDS_PER_REQUEST = 40;', 'MOVIE_COLLECTIONS_IDS_PER_REQUEST = 5;')
+    if path.name=='35-load.js':
+        i=source.index("document.getElementById('mmAction_remote').checked")
+        j=source.index('\n',i)
+        source=source[:j]+'''
+                for (const id of ['mmAction_accounts','mmAction_remote','mmSchedAction_accounts','mmSchedAction_remote','maintenanceScheduleEnabled','maintenanceModeRemindOnPlayback']) {
+                    const control=document.getElementById(id);
+                    if(control){control.checked=false;control.disabled=true;control.title='Unavailable in Ferrofin Enhanced';}
+                }
+                '''+source[j:]
     if path==root/'js/enhanced/events.js':
         # Keep the original automatic PiP and seek tracking, replace only tab playback.
         start=source.index('                if (!video.paused && JE.currentSettings.autoPauseEnabled)')
@@ -35,6 +95,12 @@ def content(path):
         i=source.index('    JE.initializeEnhancedScript =')
         source=source[:i]+Path('port/visibility.js').read_text()+source[i:]
     # Keep server-wide looks private until library access filtering is verified.
+    if path.name=='catchup-core.js':
+        source=source.replace('itemId: item.Id, ok,','itemId: item.Id, itemName: item.Name, ok,')
+    if path.name=='quality-images.js':
+        i=source.index('        const form = new FormData();')
+        j=source.index('        const response = await fetch',i)
+        source=source[:i]+source[j:].replace('body: form,','body: file,',1)
     if path.name=='tag-item-editor.js':
         source=source.replace('serverMode ? Promise.resolve(true) : isAdministrator()', 'Promise.resolve(false)')
     if path==root/'js/enhanced/admintags/sections/rules.js':
@@ -102,6 +168,7 @@ page=page[:start]+'return jeHoldMediaTags(() => window.ferrofinEnhancedPatch(cha
 start=page.index('await ApiClient.ajax({',page.index('async function jeClearClientTagCachesNow'))
 end=page.index('Dashboard.hideLoadingMsg()',start)
 page=page[:start]+'await window.ferrofinEnhancedPatch({ClearLocalStorageTimestamp:Date.now()},{});\n'+page[end:]
+page+='\n'+content(Path('port/server-key.js'))
 add('/Configuration/page.js','(() => {\n'+page+'\n})();','application/javascript')
 pages={'Jellyfin Enhanced':conf/'configPage.html','JellyfinEnhancedMediaTags':conf/'mediaTagsPage.html'}
 for path in sorted((root/'PluginPages').glob('*.html')):
@@ -120,6 +187,10 @@ for folder,base in [(js,'/js/'),(root/'Assets/Cdn','/cdn/')]:
             end=data.index('}),',data.index("dataType: 'json'",start))+3
             data=data[:start]+'patch: (changes, expected) => window.ferrofinEnhancedPatch(changes, expected),'+data[end:]
         add(route,data,mime)
+labels=json.loads((root/'Assets/PosterTags/quality-colours.json').read_text())['labels']
+slugs={re.sub('[^a-z0-9]+','-',k.lower().replace('+','-plus')).strip('-'):k for k in labels}
+assert len(slugs)==len(labels)
+add('@quality',json.dumps(slugs),'application/json')
 from palette import catalog
 add("@styles",json.dumps(catalog()),"application/json")
 add("@presets",json.dumps([json.loads(f.read_text()) for f in sorted((root/"Assets/TagPresets").glob("*.json"))]),"application/json")

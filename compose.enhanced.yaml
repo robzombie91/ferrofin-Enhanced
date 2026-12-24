@@ -1,0 +1,6 @@
+# Merge with /mnt/data/arrstack/compose.ferrofin.yaml. This replaces the entire
+# variable, so retain any additional plugin IDs granted since this was written.
+services:
+  ferrofin:
+    environment:
+      FERROFIN_WASM_PRIVATE_HTTP_ALLOW: "d89ae449-6231-413b-b41c-3b68a8d851ca,3da0fccd-c298-482a-b70d-d48ed054826b"

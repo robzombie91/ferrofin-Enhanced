@@ -19,6 +19,12 @@ with tempfile.TemporaryDirectory() as temp:
         for snippet in re.findall(r'<script[^>]*>(.*?)</script>',page.read_text(),re.S):
             print('new Function('+json.dumps(snippet)+');')
     print(Path('tests/visibility.js').read_text().replace('/* PACKED_EVENTS */',(root/'js/enhanced/events.js').read_text()))
+    page=(root/'Configuration/page.js').read_text()
+    key=page[page.rindex("JEAdmin.onDocument('click', async event => {"):page.rindex('})();')]
+    plugin=(root/'js/plugin.js').read_text()
+    i=plugin.index('JE.ferrofinLibrary =')
+    native=plugin[i:plugin.index('})();',i)+5]
+    print(Path('tests/native.js').read_text().replace('/* NATIVE */',native).replace('/* KEY */',key))
     print(Path('tests/integration.js').read_text())
     bridge=(root/'Configuration/jeAdmin.js').read_text()
     print(bridge[bridge.index('window.ferrofinEnhancedPatch ='):])

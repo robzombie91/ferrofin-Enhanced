@@ -1,7 +1,7 @@
 [package]
 
 name = "ferrofin-enhanced"
-version = "0.4.0"
+version = "0.8.0"
 edition = "2021"
 
 license = "GPL-3.0-only"
@@ -15,7 +15,7 @@ description = "Jellyfin Enhanced web client and settings for Ferrofin (partial R
 owner = "robzombie91"
 category = "General"
 
-egress = ["sonarr", "radarr", "seerr", "api.themoviedb.org", "image.tmdb.org", "api.mdblist.com", "graphql.anilist.co", "www.doesthedogdie.com"]
+egress = ["sonarr", "radarr", "seerr", "api.themoviedb.org", "image.tmdb.org", "api.mdblist.com", "graphql.anilist.co", "www.doesthedogdie.com", "query.wikidata.org", "maintainerr", "reclaimerr"]
 
 [workspace]
 

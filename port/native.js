@@ -61,22 +61,21 @@ JE.ferrofinLibrary = (() => {
         }
         return false;
     }
-    function languageTags(codes) {
-        const prefix=JE.pluginConfig.AudioLanguageTagPrefix || 'JE Language: ';
-        if(typeof Intl.DisplayNames !== 'function') return {};
-        const names=new Intl.DisplayNames(['en'],{type:'language'});
-        const entries={};
-        for (const code of codes) {
-            try {
-                const tag=code.replace(/_/g,'-');
-                const base=names.of(tag.split('-')[0]), variant=names.of(tag);
-                entries[code]={baseTag:prefix+base,variantTag:variant===base?null:prefix+variant};
-            } catch { /* unknown language */ }
-        }
-        return entries;
-    }
-    async function activity(limit) {
+    async function activity(limit,offset) {
         const UserId=ApiClient.getCurrentUserId();
+        if(JE.pluginConfig?.ActivityFeedEnabled===false) return {items:[]};
+        if(JE.core?.api?.plugin && UserId) {
+            let page;
+            try {
+                page=await JE.core.api.plugin('/activity?limit='+Math.min(limit,200)+(offset==null?'':'&offset='+offset),{skipCache:true,skipRetry:true});
+            } catch(e) {
+                if(e?.status===403 || e?.status===401) return {items:[]};
+                if(offset>0) throw e;
+            }
+            if(UserId!==ApiClient.getCurrentUserId()) throw Error('Session changed');
+            if(Array.isArray(page?.items)) return page;
+        }
+        if(JE.pluginConfig?.ActivityFeedShowWatched===false) return {items:[]};
         const rows=await query({IncludeItemTypes:'Movie,Episode,Video',SortBy:'DatePlayed',
             SortOrder:'Descending',EnableUserData:true,Limit:Math.min(limit,200)});
         const items=[];
@@ -90,10 +89,82 @@ JE.ferrofinLibrary = (() => {
         }
         return {items};
     }
-    async function series(ids) {
-        const rows=await byIds(ids);
-        return Object.fromEntries(rows.filter(i=>i.Type==='Series' && i.Status)
-            .map(i=>[norm(i.Id),{status:i.Status==='Continuing'?'Returning Series':i.Status}]));
+    function aired(ep) {
+        const date=ep?.air_date;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+            new Date(date).toISOString().slice(0,10)!==date ||
+            !Number.isInteger(ep.season_number) || ep.season_number<0 ||
+            !Number.isInteger(ep.episode_number) || ep.episode_number<1) return null;
+        return {date,season:ep.season_number,episode:ep.episode_number,type:ep.episode_type||null};
     }
-    return {activity,series,detail,people,provider,calendar,inCollection,languageTags,byIds};
+    async function series(ids) {
+        const viewer=ApiClient.getCurrentUserId();
+        const rows=await byIds(ids), result={}, pending=new Map();
+        for(const row of rows) {
+            if(row.Type!=='Series') continue;
+            const id=norm(row.Id), tmdb=String(row.ProviderIds?.Tmdb || '');
+            if(row.Status) result[id]={status:row.Status==='Continuing'?'Returning Series':row.Status};
+            if(!JE.pluginConfig?.TmdbEnabled || !/^[1-9]\d{0,9}$/.test(tmdb)) continue;
+            if(!pending.has(tmdb)) pending.set(tmdb,[]);
+            pending.get(tmdb).push(id);
+        }
+        const queue=[...pending.entries()];
+        const current=()=>viewer===ApiClient.getCurrentUserId();
+        async function worker() {
+            while(queue.length && current()) {
+                const [tmdb,keys]=queue.shift();
+                try {
+                    const path='/tmdb/tv/'+tmdb;
+                    const show=await JE.core.api.plugin(path+'?scheduleItem='+keys[0],{skipRetry:true,skipCache:true});
+                    if(!current() || String(show?.id)!==tmdb) continue;
+                    const lastAired=aired(show.last_episode_to_air), nextAired=aired(show.next_episode_to_air);
+                    const seasonEpisodes={};
+                    for(const s of show.seasons||[]) {
+                        if(Number.isInteger(s.season_number) && s.season_number>0 &&
+                            Number.isInteger(s.episode_count) && s.episode_count>0)
+                            seasonEpisodes[s.season_number]=s.episode_count;
+                    }
+                    let lastRegularAired=lastAired?.season>0 ? lastAired : null;
+                    // A special can be newer than the most recent regular episode.
+                    if(lastAired?.season===0) {
+                        const season=Math.max(0,...(show.seasons||[]).filter(s=>s.air_date && s.air_date<=lastAired.date)
+                            .map(s=>s.season_number).filter(n=>seasonEpisodes[n]));
+                        if(season && current()) {
+                            try {
+                                const data=await JE.core.api.plugin(path+'/season/'+season,{skipRetry:true});
+                                lastRegularAired=data.episodes.map(aired).filter(e=>e?.season===season && e.date<=lastAired.date)
+                                    .sort((a,b)=>b.date.localeCompare(a.date)||b.episode-a.episode)[0]||null;
+                            } catch { /* keep the series facts */ }
+                        }
+                    }
+                    for(const id of keys) result[id]={status:show.status||result[id]?.status,
+                        lastAired,lastRegularAired,nextAired,seasonEpisodes};
+                } catch(e) {
+                    if([401,429,503].includes(e?.status)) queue.length=0;
+                }
+            }
+        }
+        await Promise.all(Array.from({length:Math.min(3,queue.length)},worker));
+        if(!current()) throw Error('Session changed');
+        return result;
+    }
+    let leavingCache;
+    async function addLeaving(items) {
+        if (!JE.pluginConfig?.LeavingSoonAvailable || !(JE.currentSettings?.statusTagsLeaving ?? JE.pluginConfig.StatusTagsLeaving)) return;
+        const user=ApiClient.getCurrentUserId();
+        if (!user) return;
+        if (leavingCache?.user!==user || Date.now()>=leavingCache.expires) {
+            const pending=ApiClient.ajax({type:'GET',dataType:'json',url:ApiClient.getUrl('/JellyfinEnhanced/leaving-soon/list',{badges:1,userId:user})});
+            leavingCache={user,expires:Date.now()+60000,rows:Promise.resolve(pending)
+                .then(data=>new Map(data.items.map(i=>[norm(i.id),{DeleteAt:i.deleteAt}]))).catch(()=>new Map())};
+        }
+        const leaving=await leavingCache.rows;
+        if (user!==ApiClient.getCurrentUserId()) throw Error('Session changed');
+        for(const item of items) {
+            const badge=[item.Id,item.SeasonId,item.SeriesId].map(id=>leaving.get(norm(id))).filter(Boolean)
+                .sort((a,b)=>(a.DeleteAt??Infinity)-(b.DeleteAt??Infinity))[0];
+            if(badge) item.Leaving=badge;
+        }
+    }
+    return {addLeaving,activity,series,detail,people,provider,calendar,inCollection,byIds};
 })();

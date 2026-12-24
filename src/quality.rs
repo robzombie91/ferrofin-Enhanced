@@ -22,8 +22,9 @@ fn dimensions(b: &[u8]) -> Option<(u32, u32)> {
     ((1..=1024).contains(&w) && (1..=512).contains(&h)).then_some((w, h))
 }
 
-fn image_entry(label: &str, slug: &str, bytes: &[u8]) -> Value {
-    let mut entry = json!({"Slug":slug,"Label":label,"Category":"other","Version":null});
+type QualityLabel = (String, String, Option<usize>);
+fn image_entry((label, category, rank): &QualityLabel, slug: &str, bytes: &[u8]) -> Value {
+    let mut entry = json!({"Slug":slug,"Label":label,"Category":category,"Rank":rank,"Version":null,"Width":null,"Height":null});
     if let Some((w, h)) = dimensions(bytes) {
         entry["Width"] = json!(w);
         entry["Height"] = json!(h);
@@ -36,7 +37,7 @@ fn image_entry(label: &str, slug: &str, bytes: &[u8]) -> Value {
     }
     entry
 }
-fn quality_labels() -> std::collections::BTreeMap<String, String> {
+fn quality_labels() -> std::collections::BTreeMap<String, QualityLabel> {
     serde_json::from_slice(resources::required("@quality")).unwrap()
 }
 fn quality_list() -> Vec<Value> {
@@ -56,6 +57,26 @@ fn client_config(config: &Value, auth: bool, admin: bool) -> Value {
         public["MaintenanceModeEndsAt"] = state["EndsAt"].clone();
     }
     if auth {
+        public["TagCacheServerMode"] = json!(
+            admin
+                && config["TagCacheServerMode"] == true
+                && config["SpoilerBlurEnabled"] != true
+                && cache_index().is_ok_and(|s| tag_scope_matches(config, &s)
+                    && s["pages"].as_u64().unwrap_or_default() > 0)
+        );
+        if let Ok(client) = Cleanup::new(config) {
+            public["LeavingSoonAvailable"] = json!(true);
+            public["LeavingSoonProvider"] = json!(client.name());
+            public["MaintainerrActionsAvailable"] =
+                json!(admin && (client.reclaim || config["LeavingSoonMaintainerrActions"] == true));
+            public["RemovalRequestsAvailable"] =
+                json!(client.reclaim && config["ReclaimerrUserRequests"] == true);
+        } else if !leaving_names(config).is_empty() {
+            public["LeavingSoonAvailable"] = json!(true);
+            public["LeavingSoonProvider"] = json!("collections");
+            public["MaintainerrActionsAvailable"] = json!(false);
+            public["RemovalRequestsAvailable"] = json!(false);
+        }
         public["ArrProgressActive"] = json!(
             admin
                 && config["ArrSearchEnabled"] == true
@@ -97,7 +118,9 @@ fn quality_request(req: &PluginRequest) -> Result<PluginResponse, u16> {
         return Err(403);
     }
     if req.path == "/quality-tag-images" && req.method == "GET" {
-        return Ok(json_response(json!(quality_list())));
+        return Ok(json_response(
+            json!({"Labels":quality_list(),"MaxFileBytes":1024*1024,"MaxWidth":1024,"MaxHeight":512}),
+        ));
     }
     let slug = req
         .path

@@ -86,6 +86,8 @@ fn bookmark_edit(req: &PluginRequest, user: &str, id: &str) -> Result<Value, u16
 
 fn home_hide(req: &PluginRequest, user: &str, raw: &str, scope: &str) -> Result<Value, u16> {
     let id = item_id(raw)?;
+    let storage = format!("je:{user}:hidden-content.json");
+    let first = host::get_state(&storage).is_none();
     let mut doc = read_document(user, "hidden-content.json", req.is_admin)?;
     let items = doc["Items"].as_object_mut().ok_or(409u16)?;
     let key = items
@@ -109,7 +111,7 @@ fn home_hide(req: &PluginRequest, user: &str, raw: &str, scope: &str) -> Result<
                 _ => "global",
             });
             let reply = json!({"success":true,"key":key,"entry":item});
-            if doc["Settings"].is_object() {
+            if first && doc["Settings"].is_object() {
                 doc["Settings"]["Enabled"] = json!(true)
             }
             reply
@@ -131,7 +133,13 @@ fn home_hide(req: &PluginRequest, user: &str, raw: &str, scope: &str) -> Result<
         }
         _ => return Err(405),
     };
-    store_doc(&format!("je:{user}:hidden-content.json"), &doc)?;
+    let key = format!("je:{user}:hidden-content.json");
+    doc["__feRevision"] = if first {
+        policy()?["hidden"]["rev"].clone()
+    } else {
+        state_doc(&key, json!({}))?["__feRevision"].clone()
+    };
+    store_doc(&key, &doc)?;
     Ok(result)
 }
 

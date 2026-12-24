@@ -17,6 +17,19 @@ fn policy() -> Result<Value, u16> {
     })
 }
 
+fn hidden_defaults(cfg: &Value, selection: Option<&[Value]>) -> Value {
+    let defaults: Value = serde_json::from_str(include_str!("../defaults.json")).unwrap();
+    let mut out = json!({});
+    for (field, default) in defaults.as_object().unwrap() {
+        if let Some(key) = field.strip_prefix("HiddenContentDefault") {
+            if selection.is_none_or(|list| list.iter().any(|v| v == field)) {
+                out[key] = json!(cfg[field].as_bool().unwrap_or(default == true));
+            }
+        }
+    }
+    out
+}
+
 fn apply_defaults(req: &PluginRequest) -> PluginResponse {
     if !req.is_admin {
         return error(403);
@@ -35,14 +48,25 @@ fn apply_defaults(req: &PluginRequest) -> PluginResponse {
         return error(400);
     }
     let values = compat::user_defaults(&cfg, selection);
-    let applied = values.as_object().unwrap().len();
+    let hidden = hidden_defaults(&cfg, selection);
+    let applied = values.as_object().unwrap().len() + hidden.as_object().unwrap().len();
     let names: Value = serde_json::from_str(include_str!("../user-fields.json")).unwrap();
     let unsupported: Vec<_> = selection
         .unwrap_or_default()
         .iter()
-        .filter(|k| k.as_str().is_some_and(|name| names.get(name).is_none()))
+        .filter(|k| {
+            k.as_str().is_some_and(|name| {
+                names.get(name).is_none()
+                    && !name
+                        .strip_prefix("HiddenContentDefault")
+                        .is_some_and(|k| hidden.get(k).is_some())
+            })
+        })
         .collect();
     compat::advance(&mut policy, values);
+    if hidden != json!({}) {
+        compat::advance(&mut policy["hidden"], hidden);
+    }
     if host::set_state(POLICY, Some(&serde_json::to_vec(&policy).unwrap())).is_err() {
         return error(507);
     }
@@ -60,6 +84,30 @@ fn read_document(user: &str, file: &str, admin: bool) -> Result<Value, u16> {
             .unwrap_or(Value::Null);
         compat::seed(file, &old)
     };
+    if file == "hidden-content.json" {
+        if !data.is_object() || (!data["Settings"].is_null() && !data["Settings"].is_object()) {
+            return Err(409);
+        }
+        let p = policy()?;
+        let rev = p["hidden"]["rev"].as_u64().unwrap_or_default();
+        let seen = data["__feRevision"].as_u64().unwrap_or_default();
+        let mut settings = hidden_defaults(&compat::config(&host::get_config()), None);
+        if let Some(current) = data["Settings"].as_object() {
+            settings.as_object_mut().unwrap().extend(current.clone());
+        }
+        if stored.is_some() {
+            compat::reconcile(&mut settings, &p["hidden"], seen);
+        }
+        if stored.is_some() && (data["Settings"] != settings || seen < rev) {
+            data["Settings"] = settings.clone();
+            data["__feRevision"] = json!(rev);
+            let _ = host::set_state(&key, Some(&serde_json::to_vec(&data).unwrap()));
+        }
+        if stored.is_none() {
+            data["Settings"] = settings;
+        }
+        data.as_object_mut().unwrap().remove("__feRevision");
+    }
     if file == "settings.json" {
         let policy = policy()?;
         let rev = policy["rev"].as_u64().unwrap_or_default();
@@ -102,6 +150,9 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
     if let Some(id) = file.strip_prefix("bookmark.json/") {
         return bookmark_edit(req, user, id).map_or_else(error, json_response);
     }
+    if file == "spoilerblur.json" {
+        return guard_document(req, user).map_or_else(error, json_response);
+    }
     if !compat::valid_doc(file) {
         return error(404);
     }
@@ -121,13 +172,21 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
             else {
                 return error(400);
             };
-            if file == "settings.json" {
+            if matches!(file, "settings.json" | "hidden-content.json") {
                 // Only a successful read can acknowledge a pending policy.
                 let stored = host::get_state(&format!("je:{user}:{file}"))
                     .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+                let initial = if file == "hidden-content.json" && stored.is_none() {
+                    match policy() {
+                        Ok(p) => p["hidden"]["rev"].as_u64().unwrap_or_default(),
+                        Err(code) => return error(code),
+                    }
+                } else {
+                    0
+                };
                 data["__feRevision"] = json!(stored
                     .and_then(|v| v["__feRevision"].as_u64())
-                    .unwrap_or_default());
+                    .unwrap_or(initial));
             }
             let bytes = serde_json::to_vec(&data).unwrap();
             if host::set_state(&format!("je:{user}:{file}"), Some(&bytes)).is_err() {
@@ -169,16 +228,16 @@ fn handle(req: &PluginRequest) -> PluginResponse {
         }
         match path {
             "/cache-key" | "/version" => return binary("text/plain", version.as_bytes().to_vec()),
+            "/bundle.js.map" => {
+                return resources::source_map(&req.query)
+                    .map_or_else(|| error(400), |bytes| response(200, bytes))
+            }
             "/bundle.js" => {
                 return resources::bundle(&req.query)
                     .map_or_else(|| error(400), |body| binary("application/javascript", body))
             }
             "/public-config" => {
-                return json_response(client_config(
-                    &compat::config(&host::get_config()),
-                    req.is_authenticated,
-                    req.is_admin,
-                ))
+                return json_response(viewer_config(req, &compat::config(&host::get_config())))
             }
             _ => {}
         }
@@ -189,6 +248,13 @@ fn handle(req: &PluginRequest) -> PluginResponse {
     let Some(user) = req.user_id.as_deref().filter(|s| !s.is_empty()) else {
         return error(403);
     };
+    if req.method == "GET" && path.ends_with("Page") {
+        if let Some((_, html, _)) =
+            resources::pages().find(|(name, _, _)| Some(*name) == path.strip_prefix('/'))
+        {
+            return binary("text/html; charset=utf-8", html.to_vec());
+        }
+    }
     if let Some(reply) = feature_request(req, user) {
         return reply;
     }
@@ -219,7 +285,7 @@ fn handle(req: &PluginRequest) -> PluginResponse {
             let groups: Value =
                 serde_json::from_slice(resources::required("/js/component-groups.json")).unwrap();
             json_response(
-                json!({"Version":version,"UserId":user,"ActiveStreamsAllowed":streams_allowed(&config,user,req.is_admin),"PublicConfig":client_config(&config,true,req.is_admin),
+                json!({"Version":version,"UserId":user,"ActiveStreamsAllowed":streams_allowed(&config,user,req.is_admin),"PublicConfig":viewer_config(req,&config),
                 "PrivateConfig":services::private(&config,req.is_admin),"HasPluginPages":false,"HasCustomTabs":false,"UserSettings":docs,
                 "ComponentScripts":scripts,"ComponentGroups":groups["groups"]}),
             )
@@ -316,7 +382,13 @@ fn service_request(req: &PluginRequest) -> PluginResponse {
 
 fn portable_request(req: &PluginRequest, user: &str, file: &str) -> PluginResponse {
     let bytes = req.body.as_deref().unwrap_or_default();
-    if bytes.len() > 65536 {
+    if bytes.len()
+        > if file.ends_with("/import") {
+            1024 * 1024
+        } else {
+            65536
+        }
+    {
         return error(413);
     }
     let body = if req.method == "POST" {
@@ -364,6 +436,22 @@ fn portable_request(req: &PluginRequest, user: &str, file: &str) -> PluginRespon
     else {
         return error(500);
     };
+    if id == Some("import") {
+        if req.method != "POST" {
+            return error(405);
+        }
+        let result = match portable::import(&mut data, profiles, &body) {
+            Ok(result) => result,
+            Err("conflict") => return error(409),
+            Err(reason) => return response(400, json!({"error":reason}).to_string().into_bytes()),
+        };
+        if body["apply"] == true {
+            if let Err(code) = store_doc(&key, &data) {
+                return error(code);
+            }
+        }
+        return json_response(result);
+    }
     let mut result = match portable::edit(&mut data, profiles, &req.method, id, &body) {
         Ok(result) => result,
         Err(reason) => return response(400, json!({"error":reason}).to_string().into_bytes()),

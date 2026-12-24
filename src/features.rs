@@ -1,3 +1,11 @@
+include!("metadata.rs");
+include!("auto_requests.rs");
+include!("watched_requests.rs");
+include!("events.rs");
+include!("tag_cache.rs");
+include!("leaving.rs");
+include!("jobs.rs");
+include!("extras.rs");
 include!("search.rs");
 include!("providers.rs");
 include!("maintenance.rs");
@@ -48,15 +56,63 @@ fn store_doc(key: &str, value: &Value) -> Result<(), u16> {
     }
     host::set_state(key, Some(&data)).map_err(|_| 507)
 }
+// Full state imports and interactive edits share the same viewer-scoped store.
+fn guard_document(req: &PluginRequest, user: &str) -> Result<Value, u16> {
+    let (key, mut state) = guard_doc(user)?;
+    if req.method == "GET" {
+        return Ok(state);
+    }
+    if req.method != "POST" {
+        return Err(405);
+    }
+    let body = request_json(req, 512 * 1024)?;
+    let fields = body.as_object().ok_or(400u16)?;
+    for (group, list) in fields {
+        if !matches!(
+            group.as_str(),
+            "Series" | "Movies" | "Collections" | "OptOut" | "Prefs" | "PendingTmdb"
+        ) {
+            return Err(400);
+        }
+        let entries = list.as_object().ok_or(400u16)?;
+        if entries.len() > 1000 {
+            return Err(413);
+        }
+        let mut clean = json!({});
+        for (raw, entry) in entries {
+            let id = match group.as_str() {
+                "Prefs" if valid_id(raw) && (entry.is_boolean() || entry.is_null()) => raw.clone(),
+                "Prefs" => return Err(400),
+                "PendingTmdb" => {
+                    let (ty, n) = raw.split_once(':').ok_or(400u16)?;
+                    if !matches!(ty, "movie" | "tv") || !n.parse::<u32>().is_ok_and(|n| n > 0) {
+                        return Err(400);
+                    }
+                    raw.clone()
+                }
+                _ => item_id(raw)?,
+            };
+            if clean.get(&id).is_some() {
+                return Err(409);
+            }
+            clean[id] = entry.clone();
+        }
+        state[group] = clean;
+    }
+    store_doc(&key, &state)?;
+    Ok(json!({"success":true}))
+}
 fn spoilers(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
-    let key = format!("fe:guard:{user}");
-    let mut data = state_doc(
-        &key,
-        json!({"Series":{},"Movies":{},"Collections":{},"PendingTmdb":{},"Prefs":{}}),
-    )?;
+    if path.starts_with("apply-existing") || path.starts_with("health") {
+        return guard_ops(req, user, path);
+    }
+    let (key, mut data) = guard_doc(user)?;
     let method = req.method.as_str();
     match (method, path) {
-        ("GET", "series") => return Ok(data),
+        ("GET", "series") => {
+            data.as_object_mut().unwrap().remove("OptOut");
+            return Ok(data);
+        }
         ("GET", "user-prefs") => return Ok(data["Prefs"].clone()),
         ("POST", "user-prefs") => {
             let prefs = request_json(req, 8192)?;
@@ -86,6 +142,9 @@ fn spoilers(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
     };
     let response = match method {
         "POST" => {
+            if let Some(map) = data.get_mut("OptOut").and_then(Value::as_object_mut) {
+                map.remove(&id);
+            }
             data[kind][&id] = json!({});
             if kind == "PendingTmdb" {
                 json!({"promoted":"pending"})
@@ -94,7 +153,15 @@ fn spoilers(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
             }
         }
         "DELETE" => {
-            data[kind].as_object_mut().ok_or(500u16)?.remove(&id);
+            if data[kind]
+                .as_object_mut()
+                .ok_or(500u16)?
+                .remove(&id)
+                .is_some()
+                && matches!(kind, "Series" | "Movies")
+            {
+                data["OptOut"][&id] = json!(true);
+            }
             json!({"success":true,"removedFrom":kind})
         }
         _ => return Err(405),
@@ -112,12 +179,23 @@ fn updates(req: &PluginRequest, user: &str) -> Result<Value, u16> {
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/whats-new") => {
             let mut settings = json!({});
-            if state_doc(&key, Value::Null)? != version {
+            let seen = state_doc(&key, Value::Null)?;
+            if seen.is_null() {
                 for id in [
                     "feServerKey",
                     "activeStreamsEnabled",
                     "spoilerBlurEnabled",
                     "catchUpEnabled",
+                ] {
+                    settings[id] = json!("0.4.0");
+                }
+            }
+            if seen != version {
+                for id in [
+                    "tagCacheServerMode",
+                    "ReclaimerrEnabled",
+                    "LeavingSoonMaintainerrEnabled",
+                    "maintenanceScheduleEnabled",
                 ] {
                     settings[id] = json!(version);
                 }
@@ -132,8 +210,43 @@ fn updates(req: &PluginRequest, user: &str) -> Result<Value, u16> {
     }
 }
 
+include!("activity.rs");
+
 fn feature_request(req: &PluginRequest, user: &str) -> Option<PluginResponse> {
     let result = match req.path.as_str() {
+        "/audio-language-tags" => audio_names(req),
+        "/activity" => activity_feed(req, user),
+        p if p.starts_with("/tag-cache/") => {
+            tag_cache(req, user, p.trim_start_matches("/tag-cache/"))
+        }
+        p if p.starts_with("/native-poster-tags/preview/") => {
+            return Some(
+                poster_preview(
+                    req,
+                    user,
+                    p.trim_start_matches("/native-poster-tags/preview/"),
+                )
+                .unwrap_or_else(error),
+            )
+        }
+        p if p.starts_with("/maintainerr/")
+            || p.starts_with("/reclaimerr/")
+            || p.starts_with("/leaving-soon/")
+            || p.starts_with("/admin/leaving-soon") =>
+        {
+            cleanup_route(req, user)
+        }
+        p if p.starts_with("/awards/") => awards(req),
+        "/jellyseerr/sync-watchlist" => {
+            if !req.is_admin {
+                Err(403)
+            } else if req.method != "POST" {
+                Err(405)
+            } else {
+                sync_watchlist()
+            }
+        }
+        "/proxy/avatar" => return Some(avatar(req).unwrap_or_else(error)),
         p if p.starts_with("/jellyseerr/") && p != "/jellyseerr/validate" => {
             seerr_request(req, user, &p[12..])
         }
@@ -258,7 +371,12 @@ fn usage(req: &PluginRequest) -> Result<Value, u16> {
         let body = request_json(req, 512)?;
         let key = body["key"]
             .as_str()
-            .filter(|s| *s == "seerr.request_submitted")
+            .filter(|s| {
+                matches!(
+                    *s,
+                    "seerr.request_submitted" | "continue_watching.auto_removed"
+                )
+            })
             .ok_or(400u16)?;
         counts[key] = json!(counts[key].as_u64().unwrap_or_default().saturating_add(1));
         store_doc(COUNTERS, &counts)?;

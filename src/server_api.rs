@@ -8,6 +8,10 @@ fn saved_key() -> Result<String, u16> {
 }
 
 fn local_request(path: &str, key: &str, body: Option<Value>) -> Result<Vec<u8>, u16> {
+    local_call(if body.is_some() { "POST" } else { "GET" }, path, key, body)
+}
+
+fn local_call(method: &str, path: &str, key: &str, body: Option<Value>) -> Result<Vec<u8>, u16> {
     if key.is_empty()
         || key.len() > 256
         || !key
@@ -17,7 +21,7 @@ fn local_request(path: &str, key: &str, body: Option<Value>) -> Result<Vec<u8>, 
         return Err(400);
     }
     let result = host::http_fetch(&ferrofin::plugin::types::HttpRequest {
-        method: if body.is_some() { "POST" } else { "GET" }.into(),
+        method: method.into(),
         url: format!("http://127.0.0.1:8096/{path}"),
         headers: vec![
             (
@@ -47,6 +51,9 @@ fn api_credentials(req: &PluginRequest) -> Result<Value, u16> {
     match req.method.as_str() {
         "GET" => return Ok(json!({"configured":host::get_state(SERVER_KEY).is_some()})),
         "DELETE" => {
+            if host::get_state(POLICY_LOG).is_some() {
+                return Err(409);
+            }
             host::set_state(SERVER_KEY, None).map_err(|_| 507u16)?;
             return Ok(json!({"configured":false}));
         }
@@ -187,6 +194,7 @@ fn hidden_admin(req: &PluginRequest) -> Result<Value, u16> {
     let key = hidden_key(target)?;
     let mut doc = state_doc(&key, json!({"Items":{},"Settings":{}}))?;
     if req.method == "GET" && op.is_empty() {
+        doc.as_object_mut().ok_or(409u16)?.remove("__feRevision");
         return Ok(json!({"hiddenContent":doc}));
     }
     if req.method != "POST" || !matches!(op, "hide" | "unhide") {
@@ -241,18 +249,38 @@ fn hidden_admin(req: &PluginRequest) -> Result<Value, u16> {
 
 // Do not substitute a privileged key for parental or library restrictions.
 fn unrestricted_viewer(user: &str) -> Result<bool, u16> {
+    Ok(matches!(viewer_access(user)?, ViewerAccess::Unrestricted))
+}
+
+enum ViewerAccess {
+    Unrestricted,
+    RatingLimited,
+    Restricted,
+}
+
+fn viewer_access(user: &str) -> Result<ViewerAccess, u16> {
     let id = item_id(user)?;
     let profile: Value =
         serde_json::from_slice(&local_request(&format!("Users/{id}"), &saved_key()?, None)?)
             .map_err(|_| 502u16)?;
     let p = &profile["Policy"];
-    Ok(profile["Id"]
+    let base_access = profile["Id"]
         .as_str()
         .is_some_and(|s| compat::same_user(&id, s))
         && p["IsDisabled"] == false
         && p["EnableAllFolders"] == true
-        && p.get("MaxParentalRating") == Some(&Value::Null)
+        && p["MaxParentalSubRating"].is_null()
+        && (p["BlockedMediaFolders"].is_null()
+            || p["BlockedMediaFolders"]
+                .as_array()
+                .is_some_and(Vec::is_empty))
         && ["BlockedTags", "AllowedTags", "BlockUnratedItems"]
             .iter()
-            .all(|k| p[k].as_array().is_some_and(Vec::is_empty)))
+            .all(|k| p[k].as_array().is_some_and(Vec::is_empty));
+    // Ferrofin 1.6.1 omits optional limits when they are None.
+    Ok(match (base_access, &p["MaxParentalRating"]) {
+        (true, Value::Null) => ViewerAccess::Unrestricted,
+        (true, n) if n.as_u64().is_some() => ViewerAccess::RatingLimited,
+        _ => ViewerAccess::Restricted,
+    })
 }

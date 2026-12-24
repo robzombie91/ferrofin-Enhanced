@@ -10,6 +10,8 @@ const ApiClient={
 function check(x,msg){if(!x) throw Error(msg);}
 async function integration(){
     await nativeChecks();
+    await leavingHomeChecks();
+    await animeChecks();
     const read=await window.ferrofinEnhancedRead('test');
     check(read.AutoPauseEnabled===false && read.Shortcuts.length>20,'defaults');
     const result=await window.ferrofinEnhancedPatch({AutoPauseEnabled:true,SonarrApiKey:'dummy'},{AutoPauseEnabled:false});

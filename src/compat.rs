@@ -39,7 +39,7 @@ pub fn public(config: &Value, authenticated: bool) -> Value {
             view[field] = value.clone();
         }
     }
-    // Keep the browser's direct Jellyfin item lookup until the tag cache is ported.
+    // Only an eligible administrator with a complete snapshot can enable server mode in client_config.
     view["TmdbEnabled"] = json!(
         authenticated
             && config["TMDB_API_KEY"]

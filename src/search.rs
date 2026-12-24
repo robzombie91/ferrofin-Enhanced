@@ -1,4 +1,10 @@
 fn local_items(ids: &[String]) -> Result<Vec<Value>, u16> {
+    fetch_local_items(ids, "ProviderIds")
+}
+fn progress_items(ids: &[String]) -> Result<Vec<Value>, u16> {
+    fetch_local_items(ids, "ProviderIds,ParentId,MediaSources")
+}
+fn fetch_local_items(ids: &[String], fields: &str) -> Result<Vec<Value>, u16> {
     if ids.is_empty() || ids.len() > 200 {
         return Err(400);
     }
@@ -7,7 +13,7 @@ fn local_items(ids: &[String]) -> Result<Vec<Value>, u16> {
         .map(|id| item_id(id))
         .collect::<Result<Vec<_>, _>>()?;
     let path = format!(
-        "Items?Recursive=true&Fields=ProviderIds&Ids={}&Limit={}",
+        "Items?Recursive=true&Fields={fields}&Ids={}&Limit={}",
         ids.join(","),
         ids.len()
     );
@@ -139,7 +145,9 @@ fn arr_search(req: &PluginRequest, user: &str, action: &str) -> Result<Value, u1
         }
         instances.push(SearchInstance { name, url, key });
     }
-    let cache = format!("fe:release:{user}");
+    // Allow concurrent searches without retaining an unbounded listing per title.
+    let slot = u128::from_str_radix(&id, 16).map_err(|_| 400u16)? % 8;
+    let cache = format!("fe:release:{user}:{slot}");
     let mut listing = if action == "grab" {
         state_doc(&cache, json!({}))?
     } else {
@@ -174,7 +182,12 @@ fn arr_search(req: &PluginRequest, user: &str, action: &str) -> Result<Value, u1
         if body["revision"].as_str().is_some_and(|r| r != revision) {
             return Err(409);
         }
-        let Some(found) = list.iter().find(|x| x[field].as_u64() == Some(external)) else {
+        let mut matches = list.iter().filter(|x| x[field].as_u64() == Some(external));
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(409);
+        }
+        let Some(found) = first else {
             if !matches!(kind, "movie" | "series") {
                 continue;
             }
@@ -354,7 +367,7 @@ fn arr_search(req: &PluginRequest, user: &str, action: &str) -> Result<Value, u1
                 };
                 let releases = inst.get(&format!("release?{query}"))?;
                 let now = now_ms();
-                listing = json!({"instanceName":name,"revision":revision,"itemId":id,"expires":now+300000,"keys":{}});
+                listing = json!({"instanceName":name,"revision":revision,"itemId":id,"arrId":arr_id,"season":season,"episode":episode_id,"expires":now+300000,"keys":{}});
                 for (n, r) in releases
                     .as_array()
                     .ok_or(502u16)?
@@ -389,7 +402,10 @@ fn arr_search(req: &PluginRequest, user: &str, action: &str) -> Result<Value, u1
             }
             "grab" => {
                 let key = body["key"].as_str().ok_or(400u16)?;
-                if listing["revision"] != revision
+                if listing["arrId"] != arr_id
+                    || listing["season"] != json!(season)
+                    || listing["episode"] != json!(episode_id)
+                    || listing["revision"] != revision
                     || listing["itemId"] != id
                     || listing["expires"].as_u64().unwrap_or(0) <= now_ms()
                 {

@@ -25,6 +25,8 @@ pub fn preview(doc: &Value, current: &Value) -> Result<Value, &'static str> {
     if doc["kind"] != USER && doc["kind"] != PRESET {
         return Err("kind");
     }
+    let defaults: Value =
+        serde_json::from_slice(resources::required("@defaults")).map_err(|_| "defaults")?;
     let mut imported = json!({});
     let mut changes = vec![];
     let mut skipped = vec![];
@@ -35,9 +37,57 @@ pub fn preview(doc: &Value, current: &Value) -> Result<Value, &'static str> {
             continue;
         }
         let old = &current[field];
-        if !old.is_null()
-            && !value.is_null()
-            && std::mem::discriminant(old) != std::mem::discriminant(value)
+        let expected = &defaults[field];
+        let invalid = if field.ends_with("TagOrder") {
+            !value.as_u64().is_some_and(|n| (1..=12).contains(&n))
+        } else if field.ends_with("TagsPosition") {
+            !matches!(
+                value.as_str(),
+                Some("top-left" | "top-right" | "bottom-left" | "bottom-right")
+            )
+        } else {
+            match field.as_str() {
+                "TagGroupOrder" | "RatingTagsSources" if !value.is_null() => {
+                    !value.as_array().is_some_and(|a| {
+                        a.len() <= 64
+                            && a.iter().all(|x| {
+                                x.as_str().is_some_and(|s| !s.is_empty() && s.len() <= 100)
+                            })
+                    })
+                }
+                "TagLayouts" | "TagGroupScopes" | "TagGroupCaps" | "TagShapeOverrides" => {
+                    !value.is_null() && !value.is_object()
+                }
+                "QualityAudioDisplayMode"
+                | "QualityVideoCodecDisplayMode"
+                | "QualityHdrDisplayMode" => !matches!(value.as_str(), Some("highest" | "all")),
+                "QualityMinimumResolution" => {
+                    !matches!(value.as_str(), Some("off" | "720p" | "1080p" | "4k"))
+                }
+                "SeriesQualityAggregation" => !matches!(
+                    value.as_str(),
+                    Some("representative" | "latest" | "best" | "shared" | "mixed")
+                ),
+                "LanguageTagsStyle" => !matches!(value.as_str(), Some("flags" | "codes")),
+                "LanguageTagsCountBadge" => {
+                    !matches!(value.as_str(), Some("off" | "only" | "both"))
+                }
+                "TagLayoutSettingsVersion" => !value.is_null() && !value.is_u64(),
+                "RatingTagsMinScore" => !matches!(value.as_u64(), Some(0 | 5..=8)),
+                "UseNativePosterTags" => !value.is_null() && !value.is_boolean(),
+                _ => false,
+            }
+        };
+        if invalid
+            || (!expected.is_null()
+                && std::mem::discriminant(expected) != std::mem::discriminant(value))
+            || value.as_str().is_some_and(|s| s.len() > 65536)
+            || (field == "TagStylePreset"
+                && !value.is_null()
+                && !matches!(
+                    value.as_str(),
+                    Some("default" | "glass" | "outline" | "dark" | "light" | "mono" | "poster")
+                ))
         {
             skipped.push(json!({"field":field,"reason":"invalid"}));
             continue;
@@ -50,6 +100,94 @@ pub fn preview(doc: &Value, current: &Value) -> Result<Value, &'static str> {
     Ok(
         json!({"v":1,"kind":doc["kind"],"name":doc["name"],"description":doc["description"],"changes":changes,"imported":imported,"skipped":skipped}),
     )
+}
+
+fn valid_filters(filters: &str) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    filters.len() <= 4000
+        && filters.split('&').all(|pair| {
+            let Some((name, value)) = pair.split_once('=') else {
+                return false;
+            };
+            matches!(
+                name,
+                "jeType"
+                    | "jeSort"
+                    | "jeReleased"
+                    | "jeScore"
+                    | "jeVotes"
+                    | "jeRuntime"
+                    | "jeRole"
+                    | "jeGenres"
+                    | "jeLanguage"
+                    | "jeRating"
+                    | "jeServices"
+                    | "jeKeywords"
+                    | "jeWithout"
+                    | "jeWithoutGenres"
+                    | "jeWithoutLanguage"
+                    | "jeAny"
+                    | "jeAll"
+            ) && seen.insert(name)
+                && (1..=2000).contains(&value.len())
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"%._~:,/-!*'()".contains(&b))
+        })
+}
+
+// Prepare the whole batch in memory so a bad entry cannot leave half a list.
+pub fn import(store: &mut Value, profiles: bool, body: &Value) -> Result<Value, &'static str> {
+    let mut copy = store.clone();
+    if copy["list"].is_null() {
+        copy["list"] = json!([]);
+    }
+    if copy["list"] != body["before"] {
+        return Err("conflict");
+    }
+    let entries = body["entries"].as_array().ok_or("entries")?;
+    if entries.len() > if profiles { 30 } else { 10 } {
+        return Err("full");
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut skipped = vec![];
+    for entry in entries {
+        let name = entry["name"].as_str().ok_or("name")?.trim().to_lowercase();
+        if !seen.insert(name.clone()) {
+            return Err("duplicate");
+        }
+        let list = copy["list"].as_array_mut().ok_or("storage")?;
+        let mut matches = list
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v["name"].as_str().is_some_and(|n| n.to_lowercase() == name));
+        let existing = matches.next().map(|(i, _)| i);
+        if matches.next().is_some() {
+            return Err("duplicate");
+        }
+        if existing.is_some() && body["replace"] != true {
+            continue;
+        }
+        let old = existing.map(|i| list.remove(i));
+        let result = edit(&mut copy, profiles, "POST", None, entry)?;
+        if result["skipped"].as_array().is_some_and(|v| !v.is_empty()) {
+            skipped.push(json!({"name":name,"fields":result["skipped"]}));
+        }
+        if let (Some(index), Some(old)) = (existing, old) {
+            let list = copy["list"].as_array_mut().ok_or("storage")?;
+            let mut new = list.pop().ok_or("storage")?;
+            new["id"] = old["id"].clone();
+            list.insert(index, new);
+        }
+    }
+    if serde_json::to_vec(&copy).unwrap().len() > 512 * 1024 {
+        return Err("full");
+    }
+    let response = json!({"list":copy["list"],"skipped":skipped});
+    if body["apply"] == true {
+        *store = copy;
+    }
+    Ok(response)
 }
 
 pub fn edit(
@@ -81,18 +219,17 @@ pub fn edit(
         }
         ("POST", None) => {
             let name = body["name"].as_str().unwrap_or_default().trim();
-            if name.is_empty() || name.chars().count() > 60 {
+            if name.is_empty()
+                || name.encode_utf16().count() > 60
+                || name.chars().any(char::is_control)
+            {
                 return Err("name");
             }
             let mut item = json!({"name":name,"id":format!("{seq:012x}")});
             let mut skipped = json!([]);
             if profiles {
-                let filters = body["filters"].as_str().unwrap_or_default().trim();
-                if filters.is_empty()
-                    || filters.len() > 4000
-                    || filters.contains(['#', '?'])
-                    || !filters.contains('=')
-                {
+                let filters = body["filters"].as_str().unwrap_or_default();
+                if !valid_filters(filters) {
                     return Err("filters");
                 }
                 item["filters"] = json!(filters);
@@ -157,7 +294,7 @@ mod tests {
     #[test]
     fn profile_update() {
         let mut store = json!({});
-        for filters in ["a=1", "a=2"] {
+        for filters in ["jeScore=1", "jeScore=2"] {
             edit(
                 &mut store,
                 true,
@@ -168,6 +305,6 @@ mod tests {
             .unwrap();
         }
         assert_eq!(store["list"].as_array().unwrap().len(), 1);
-        assert_eq!(store["list"][0]["filters"], "a=2");
+        assert_eq!(store["list"][0]["filters"], "jeScore=2");
     }
 }

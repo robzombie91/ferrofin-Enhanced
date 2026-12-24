@@ -22,6 +22,68 @@ fn arr_feed(req: &PluginRequest) -> Result<Value, u16> {
     let feed = req.path.trim_start_matches("/arr/");
     arr_rows(&cfg, feed, &req.query)
 }
+fn arr_pages(instance: &Value, suffix: &str, feed: &str) -> Result<Vec<Value>, u16> {
+    let mut rows = vec![];
+    let mut total = None;
+    for page in 1..=50 {
+        let path = if page == 1 {
+            suffix.to_owned()
+        } else {
+            format!("{suffix}&page={page}")
+        };
+        let mut data = upstream_get(
+            instance["Url"].as_str().unwrap_or(""),
+            instance["ApiKey"].as_str().unwrap_or(""),
+            &path,
+        )?;
+        if feed == "calendar" {
+            return data.as_array_mut().map(std::mem::take).ok_or(502);
+        }
+        let count = data["totalRecords"].as_u64();
+        if page > 1 && (count != total || data["page"].as_u64().is_some_and(|p| p != page)) {
+            return Err(502);
+        }
+        total = count;
+        let records = data["records"].as_array_mut().ok_or(502u16)?;
+        let empty = records.is_empty();
+        rows.append(records);
+        if rows.len() > 10000 {
+            return Err(413);
+        }
+        if count.is_none_or(|n| n <= rows.len() as u64) {
+            return Ok(rows);
+        }
+        if empty {
+            return Err(502);
+        }
+    }
+    Err(413)
+}
+
+fn arrival_facts(item: &Value, kind: &str, id: &str) -> Result<Value, u16> {
+    if matches!(kind, "series" | "season") {
+        let doc:Value=serde_json::from_slice(&local_request(&format!("Items?ParentId={id}&Recursive=true&IncludeItemTypes=Episode&IsMissing=false&Limit=1&EnableTotalRecordCount=true"),&saved_key()?,None)?).map_err(|_|502u16)?;
+        return Ok(json!({"readyEpisodes":doc["TotalRecordCount"].as_u64()}));
+    }
+    let mut versions = item["MediaSources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            s["Id"]
+                .as_str()
+                .map(|source| (source, s["Size"].as_u64(), s["RunTimeTicks"].as_u64()))
+        })
+        .collect::<Vec<_>>();
+    if versions.is_empty() {
+        return Ok(json!({}));
+    }
+    versions.sort_unstable();
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&versions, &mut hash);
+    Ok(json!({"versions":versions.len(),"fp":format!("{:x}",std::hash::Hasher::finish(&hash))}))
+}
+
 fn arr_rows(cfg: &Value, feed: &str, query: &str) -> Result<Value, u16> {
     let param = |key| services::param(query, key).unwrap_or_default();
     let mut items = vec![];
@@ -70,22 +132,11 @@ fn arr_rows(cfg: &Value, feed: &str, query: &str) -> Result<Value, u16> {
             .take(8)
         {
             let name = instance["Name"].as_str().unwrap_or(service);
-            let data = upstream_get(
-                instance["Url"].as_str().unwrap_or(""),
-                instance["ApiKey"].as_str().unwrap_or(""),
-                &suffix,
-            );
-            let Some(list) = data.as_ref().ok().and_then(|v| {
-                if feed == "calendar" {
-                    v.as_array()
-                } else {
-                    v["records"].as_array()
-                }
-            }) else {
+            let Ok(list) = arr_pages(&instance, &suffix, feed) else {
                 errors.push(json!({"source":service,"instanceName":name,"message":"Service unavailable or invalid response"}));
                 continue;
             };
-            for row in list {
+            for row in &list {
                 let title = if tv {
                     &row["series"]
                 } else if feed == "calendar" {
@@ -268,7 +319,11 @@ fn arr_progress(req: &PluginRequest) -> Result<Value, u16> {
         .clamp(10, 300);
     let mut rows = vec![];
     if !ids.is_empty() && (single || !queue.is_empty()) {
-        let items = local_items(&ids)?;
+        let items = if single {
+            progress_items(&ids)?
+        } else {
+            local_items(&ids)?
+        };
         for item in items {
             let kind = item["Type"]
                 .as_str()
@@ -277,18 +332,42 @@ fn arr_progress(req: &PluginRequest) -> Result<Value, u16> {
             let id = item_id(item["Id"].as_str().ok_or(502u16)?)?;
             let (provider, field) = match kind.as_str() {
                 "movie" => ("Tmdb", "tmdbId"),
-                "series" => ("Tvdb", "tvdbId"),
+                "series" | "season" => ("Tvdb", "tvdbId"),
                 "episode" => ("Tvdb", "episodeTvdbId"),
                 _ => continue,
             };
-            let external = item["ProviderIds"][provider]
+            let series = if kind == "season" {
+                item["SeriesId"]
+                    .as_str()
+                    .and_then(|v| item_id(v).ok())
+                    .map(|uid| local_item(&uid))
+                    .transpose()?
+            } else {
+                None
+            };
+            let external = series.as_ref().unwrap_or(&item)["ProviderIds"][provider]
                 .as_str()
                 .and_then(|s| s.parse::<u64>().ok())
                 .filter(|i| *i > 0);
-            let entry = queue.iter().find(|r| {
+            let matching = queue.iter().filter(|r| {
                 external.is_some()
                     && r[field].as_u64() == external
+                    && (kind != "season"
+                        || item["IndexNumber"].is_u64() && r["seasonNumber"] == item["IndexNumber"])
                     && ((kind == "movie") == (r["source"] == "Radarr"))
+            });
+            // Prefer active transfers, then the furthest along. Do not depend on server order.
+            let entry = matching.max_by_key(|row| {
+                let rank = match row["status"].as_str() {
+                    Some("completed") => 4,
+                    Some("downloading") => 3,
+                    Some("paused") => 2,
+                    _ => 1,
+                };
+                (
+                    rank,
+                    (row["progress"].as_f64().unwrap_or(0.) * 1000.) as u64,
+                )
             });
             let ready = item["IsPlaceHolder"] != true
                 && item["LocationType"] != "Virtual"
@@ -303,10 +382,16 @@ fn arr_progress(req: &PluginRequest) -> Result<Value, u16> {
                 json!({"id":id,"mode":mode,"pct":r["progress"],"upgrade":ready})
             });
             if single {
-                let key = external.map(|n| format!("{kind}:{n}"));
-                return Ok(
-                    json!({"id":id,"key":key,"kind":kind,"progress":progress,"ready":ready,"rev":rev,"next":next,"parentId":item["ParentId"]}),
-                );
+                let key = external
+                    .filter(|_| kind != "season")
+                    .map(|n| format!("{kind}:{n}"));
+                let mut detail = json!({"id":id,"key":key,"kind":kind,"progress":progress,"ready":ready,"rev":rev,"next":next,"parentId":item["ParentId"]});
+                let facts = arrival_facts(&item, &kind, &id)?;
+                detail
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(facts.as_object().unwrap().clone());
+                return Ok(detail);
             }
             if let Some(p) = progress {
                 rows.push(p)

@@ -40,19 +40,64 @@ impl Seerr<'_> {
             _ => Err(502),
         }
     }
-    fn linked(&self, user: &str) -> Result<Option<u64>, u16> {
-        let list = self.send("user?take=1000", None, None)?;
-        Ok(list["results"]
+    // Seerr can cap take below the requested value. Advance by the number
+    // actually received and refuse shifting or repeated pages for identity reads.
+    fn complete_list(&self, account: Option<u64>, requests: bool) -> Result<Value, u16> {
+        let mut rows = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut total = None;
+        for _ in 0..100 {
+            let skip = rows.len();
+            let route = if requests {
+                format!("request?take=500&skip={skip}&sort=added&filter=all")
+            } else if skip == 0 {
+                "user?take=1000".into()
+            } else {
+                format!("user?take=1000&skip={skip}")
+            };
+            let mut page = self.send(&route, account, None)?;
+            let count = page["pageInfo"]["results"].as_u64().ok_or(502u16)?;
+            if count > 20000 {
+                return Err(413);
+            }
+            if total.replace(count).is_some_and(|old| old != count) {
+                return Err(502);
+            }
+            for row in page["results"].as_array_mut().ok_or(502u16)?.drain(..) {
+                let id = row["id"].as_u64().filter(|n| *n > 0).ok_or(502u16)?;
+                if !seen.insert(id) {
+                    return Err(502);
+                }
+                rows.push(row);
+            }
+            if rows.len() as u64 == count {
+                page["results"] = Value::Array(rows);
+                return Ok(page);
+            }
+            if rows.len() == skip || rows.len() as u64 > count {
+                return Err(502);
+            }
+        }
+        Err(413)
+    }
+    fn linked(&self, user: &str) -> Result<Option<(u64, Option<u64>)>, u16> {
+        let list = self.complete_list(None, false)?;
+        let mut matches = list["results"]
             .as_array()
             .ok_or(502u16)?
             .iter()
-            .find(|u| {
+            .filter(|u| {
                 u["jellyfinUserId"]
                     .as_str()
                     .is_some_and(|s| compat::same_user(user, s))
-            })
-            .and_then(|u| u["id"].as_u64())
-            .filter(|n| *n > 0))
+            });
+        let first = matches
+            .next()
+            .and_then(|row| Some((row["id"].as_u64()?, row["permissions"].as_u64())));
+        if matches.next().is_some() {
+            return Err(409);
+        }
+        Ok(first)
     }
 }
 
@@ -131,6 +176,11 @@ fn seerr_read(route: &str, query: &str, uid: u64, admin: bool) -> Result<String,
             "firstAirDateGte",
             "firstAirDateLte",
             "genre",
+            "studio",
+            "network",
+            "excludeGenre",
+            "excludeKeywords",
+            "watchMonetizationTypes",
             "originalLanguage",
             "voteAverageGte",
             "voteAverageLte",
@@ -147,6 +197,9 @@ fn seerr_read(route: &str, query: &str, uid: u64, admin: bool) -> Result<String,
         ]);
     }
     for k in keys {
+        if params.iter().any(|p| p.starts_with(&format!("{k}="))) {
+            continue;
+        }
         if let Some(value) = services::param(query, k) {
             if value.len() > 512 {
                 return Err(400);
@@ -165,6 +218,13 @@ fn seerr_read(route: &str, query: &str, uid: u64, admin: bool) -> Result<String,
 }
 
 fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, u16> {
+    if route == "import-self" {
+        if req.method != "POST" {
+            return Err(405);
+        }
+        request_json(req, 1024)?;
+        return auto_import_seerr(Some(user));
+    }
     if route == "trigger-recently-added-scan" {
         if !req.is_admin {
             return Err(403);
@@ -233,7 +293,7 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
             Err(403)
         };
     }
-    let Some(uid) = client.linked(user)? else {
+    let Some((uid, permissions)) = client.linked(user)? else {
         return if status {
             Ok(json!({"active":true,"userFound":false,"reason":"unlinked"}))
         } else {
@@ -241,16 +301,26 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
         };
     };
     if req.path.starts_with("/arr/requests") {
+        if permissions.is_some_and(|p| p & (2 | 16) == 0) {
+            return Err(403);
+        }
         return request_management(req, &client, uid);
     }
+    // Permission bits follow the pinned JellyseerrPermission enum.
+    let has = |mask: u64| permissions.is_some_and(|p| p & (2 | mask) != 0);
+    let advanced = (req.is_admin && permissions.is_none()) || has(16 | 8192);
+    let assign = req.is_admin && has(8) && has(16);
+    let manage_issues = (req.is_admin && permissions.is_none()) || has(1048576);
+    let view_issues = manage_issues || has(2097152);
     if status {
+        let approve=permissions.map(|_|json!({"movie":has(16|128|256),"tv":has(16|128|512),"movie4k":has(16|32768|65536),"tv4k":has(16|32768|131072)}));
         return Ok(
-            json!({"active":true,"userFound":true,"jellyseerrUserId":uid.to_string(),"reason":"linked","canRequestAdvanced":req.is_admin,"canSetRequestUser":false}),
+            json!({"active":true,"userFound":true,"jellyseerrUserId":uid.to_string(),"reason":"linked","canRequestAdvanced":advanced,"canSetRequestUser":assign,"autoApprove":approve}),
         );
     }
     if req.method == "GET" {
         if req.is_admin && route == "user" {
-            let list = client.send("user?take=1000", Some(uid), None)?;
+            let list = client.complete_list(Some(uid), false)?;
             return Ok(
                 json!({"results":list["results"].as_array().ok_or(502u16)?.iter().map(|u|json!({"id":u["id"],"displayName":u["displayName"],"username":u["username"]})).collect::<Vec<_>>()}),
             );
@@ -291,7 +361,17 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
                 json!({"partialRequestsEnabled":settings["partialRequestsEnabled"]==true,"enableSpecialEpisodes":settings["enableSpecialEpisodes"]==true}),
             );
         }
-        let target = seerr_read(route, &req.query, uid, req.is_admin)?;
+        let issue_read = view_issues && (route == "issue" || route.starts_with("issue/"));
+        let target = seerr_read(
+            route,
+            &req.query,
+            uid,
+            if route == "issue" || route.starts_with("issue/") {
+                issue_read
+            } else {
+                req.is_admin
+            },
+        )?;
         let mut result = client.send(&target, Some(uid), None)?;
         redact_seerr(&mut result, req.is_admin);
         return Ok(result);
@@ -308,11 +388,12 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
                 matches!(
                     k.as_str(),
                     "mediaId" | "mediaType" | "seasons" | "tvdbId" | "is4k"
-                ) || (req.is_admin
-                    && matches!(
-                        k.as_str(),
-                        "serverId" | "profileId" | "rootFolder" | "tags" | "languageProfileId"
-                    ))
+                ) || (assign && k == "userId")
+                    || (advanced
+                        && matches!(
+                            k.as_str(),
+                            "serverId" | "profileId" | "rootFolder" | "tags" | "languageProfileId"
+                        ))
             });
             let id = body["mediaId"].as_u64().filter(|n| *n > 0).ok_or(400u16)?;
             let kind = body["mediaType"].as_str().ok_or(400u16)?;
@@ -320,6 +401,42 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
                 || (parts.len() == 4 && (kind != "tv" || parts[2] != id.to_string()))
             {
                 return Err(400);
+            }
+            if body.get("is4k").is_some_and(|v| !v.is_boolean()) {
+                return Err(400);
+            }
+            if body["is4k"] == true
+                && permissions.is_some()
+                && !has(1024 | if kind == "tv" { 4096 } else { 2048 })
+            {
+                return Err(403);
+            }
+            if let Some(seasons) = body.get("seasons") {
+                if kind != "tv"
+                    || (seasons != "all"
+                        && !seasons.as_array().is_some_and(|a| {
+                            !a.is_empty()
+                                && a.len() <= 500
+                                && a.iter().all(|v| v.as_u64().is_some_and(|n| n <= 9999))
+                        }))
+                {
+                    return Err(400);
+                }
+            }
+            if permissions.is_some() && !has(32 | if kind == "tv" { 524288 } else { 262144 }) {
+                return Err(403);
+            }
+            if let Some(target) = body.get("userId") {
+                let target = target.as_u64().filter(|id| *id > 0).ok_or(400u16)?;
+                let accounts = client.complete_list(Some(uid), false)?;
+                if !accounts["results"]
+                    .as_array()
+                    .ok_or(502u16)?
+                    .iter()
+                    .any(|account| account["id"] == target)
+                {
+                    return Err(409);
+                }
             }
             if body["is4k"] == true
                 && config[if kind == "tv" {
@@ -337,6 +454,9 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
             route.into()
         }
         ["issue"] if config["JellyseerrShowReportButton"] == true => {
+            if !req.is_admin && permissions.is_some() && !has(1048576 | 4194304) {
+                return Err(403);
+            }
             fields.retain(|k, _| {
                 matches!(
                     k.as_str(),
@@ -345,11 +465,11 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
             });
             route.into()
         }
-        ["issue", id, "comment"] if req.is_admin && id.parse::<u32>().is_ok() => {
+        ["issue", id, "comment"] if manage_issues && id.parse::<u32>().is_ok() => {
             fields.retain(|k, _| k == "message");
             route.into()
         }
-        ["issue", id, "status"] if req.is_admin && id.parse::<u32>().is_ok() => {
+        ["issue", id, "status"] if manage_issues && id.parse::<u32>().is_ok() => {
             let status = body["status"]
                 .as_str()
                 .filter(|s| matches!(*s, "open" | "resolved"))
@@ -360,7 +480,32 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
         }
         _ => return Err(403),
     };
+    let pending = if target == "request"
+        && body.get("userId").is_none_or(|v| v == uid)
+        && config["SpoilerBlurEnabled"] == true
+        && config["SpoilerAutoEnableOnSeerrRequest"] == true
+        && config[if body["mediaType"] == "movie" {
+            "SpoilerAutoEnableMovies"
+        } else {
+            "SpoilerAutoEnableSeries"
+        }] == true
+    {
+        Some(format!(
+            "{}:{}",
+            body["mediaType"].as_str().ok_or(400u16)?,
+            body["mediaId"]
+        ))
+    } else {
+        None
+    };
     let mut result = client.send(&target, Some(uid), Some(body))?;
+    // A successful remote request must never be retried because local state is full.
+    if let Some(tmdb) = pending.filter(|_| result["id"].as_u64().is_some_and(|n| n > 0)) {
+        if let Ok((key, mut doc)) = guard_doc(user) {
+            doc["PendingTmdb"][tmdb] = json!({});
+            let _ = store_doc(&key, &doc);
+        }
+    }
     redact_seerr(&mut result, req.is_admin);
     Ok(result)
 }
@@ -602,7 +747,7 @@ fn seerr_accounts(
             json!({"success":true,"usersImported":added.as_array().ok_or(502u16)?.len(),"totalUsers":accounts.len(),"errors":[]}),
         );
     }
-    let list = client.send("user?take=1000", None, None)?;
+    let list = client.complete_list(None, false)?;
     let rows = list["results"].as_array().ok_or(502u16)?;
     if list["pageInfo"]["results"]
         .as_u64()
@@ -626,4 +771,93 @@ fn seerr_accounts(
         audit.push(json!({"jellyfinUsername":name,"jellyfinUserId":id,"linked":linked.is_some(),"permissions":permissions,"issues":issues}));
     }
     Ok(Value::Array(audit))
+}
+
+// A missing link only justifies creating an account after a complete lookup.
+fn import_links(client: &Seerr) -> Result<std::collections::BTreeSet<String>, u16> {
+    let list = client.complete_list(None, false)?;
+    let rows = list["results"].as_array().ok_or(502u16)?;
+    if list["pageInfo"]["results"].as_u64() != Some(rows.len() as u64) {
+        return Err(502);
+    }
+    let mut links = std::collections::BTreeSet::new();
+    for row in rows {
+        if row["jellyfinUserId"].is_null() {
+            continue;
+        }
+        let id = item_id(row["jellyfinUserId"].as_str().ok_or(502u16)?)?;
+        if !links.insert(id) || row["id"].as_u64().unwrap_or_default() == 0 {
+            return Err(502);
+        }
+    }
+    Ok(links)
+}
+
+fn auto_import_seerr(viewer: Option<&str>) -> Result<Value, u16> {
+    let cfg = compat::config(&host::get_config());
+    if cfg["JellyseerrEnabled"] != true || cfg["JellyseerrAutoImportUsers"] != true {
+        return Err(409);
+    }
+    let client = Seerr {
+        base: cfg["JellyseerrUrls"]
+            .as_str()
+            .and_then(|s| s.lines().map(str::trim).find(|s| !s.is_empty()))
+            .and_then(services::base)
+            .ok_or(503u16)?,
+        key: provider_key(&cfg, "JellyseerrApiKey")?,
+    };
+    let mut candidates = std::collections::BTreeSet::new();
+    let cooldown = if let Some(user) = viewer {
+        let id = item_id(user)?;
+        candidates.insert(id.clone());
+        format!("fe:seerr-import:{id}")
+    } else {
+        for row in local_list("Users", &saved_key()?)? {
+            if row["Policy"]["IsDisabled"] != true {
+                candidates.insert(item_id(row["Id"].as_str().ok_or(502u16)?)?);
+            }
+        }
+        "fe:seerr-import".into()
+    };
+    for blocked in cfg["JellyseerrImportBlockedUsers"]
+        .as_str()
+        .ok_or(400u16)?
+        .split([',', '\r', '\n'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        candidates.remove(&item_id(blocked)?);
+    }
+    if candidates.is_empty() {
+        return Ok(json!({"success":true,"usersImported":0}));
+    }
+    let now = now_ms();
+    if now.saturating_sub(state_doc(&cooldown, json!(0))?.as_u64().ok_or(500u16)?) < 30000 {
+        return Err(429);
+    }
+    let linked = import_links(&client)?;
+    let mut ids = Vec::new();
+    for id in candidates.difference(&linked) {
+        if unrestricted_viewer(id)? {
+            ids.push(id);
+        }
+    }
+    // An empty selection must never be interpreted as a bulk import.
+    if ids.is_empty() {
+        return Ok(json!({"success":true,"usersImported":0}));
+    }
+    store_doc(&cooldown, &json!(now))?;
+    let added = client.send(
+        "user/import-from-jellyfin",
+        None,
+        Some(json!({"jellyfinUserIds":ids})),
+    )?;
+    if !added.is_array() {
+        return Err(502);
+    }
+    let confirmed = import_links(&client)?;
+    if !ids.iter().all(|id| confirmed.contains(*id)) {
+        return Err(502);
+    }
+    Ok(json!({"success":true,"usersImported":ids.len()}))
 }

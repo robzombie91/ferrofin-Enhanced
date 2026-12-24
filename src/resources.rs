@@ -21,6 +21,16 @@ pub fn pages() -> impl Iterator<Item = (&'static str, &'static [u8], bool)> {
 }
 
 pub fn bundle(query: &str) -> Option<Vec<u8>> {
+    build_bundle(query, false)
+}
+
+pub fn source_map(query: &str) -> Option<Vec<u8>> {
+    build_bundle(query, true)
+}
+
+fn build_bundle(query: &str, map: bool) -> Option<Vec<u8>> {
+    let mut sections = Vec::new();
+    let mut line = 0;
     let ids = query.split('&').find_map(|pair| pair.strip_prefix("g="));
     let mut out = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
@@ -46,14 +56,28 @@ pub fn bundle(query: &str) -> Option<Vec<u8>> {
         }
         for (_, path) in scripts {
             out.extend_from_slice(b"function(){\n");
-            out.extend_from_slice(required(path));
+            let body = required(path);
+            if map {
+                let lines = body.iter().filter(|b| **b == b'\n').count();
+                sections.push(serde_json::json!({"offset":{"line":line+1,"column":0},"map":{"version":3,"names":[],"sources":[path.trim_start_matches('/')],"mappings":format!("AAAA{}",";AACA".repeat(lines))}}));
+                line += lines + 3;
+            } else {
+                out.extend_from_slice(body);
+            }
             out.extend_from_slice(b"\n},\n");
         }
+        line += 1;
         if ids.is_none() {
             out.extend_from_slice(b"];\n")
         } else {
             out.extend_from_slice(b"]};\n")
         }
+    }
+    if map {
+        return serde_json::to_vec(
+            &serde_json::json!({"version":3,"file":"bundle.js","sections":sections}),
+        )
+        .ok();
     }
     Some(out)
 }
@@ -67,6 +91,28 @@ pub fn asset(path: &str) -> Option<(&'static str, &'static [u8])> {
     }
     if let Some(locale) = path.strip_prefix("/cdn/locales/") {
         return get(&format!("/js/locales/{locale}"));
+    }
+    // Browser URLs follow the original CDN service's logical names.
+    // Resolve them to the bundled files, retaining their actual media types.
+    let path = match path {
+        "/cdn/anilist-static/icon.svg" | "/cdn/mdblist-logos/anilist.png" => {
+            "/cdn/misc/anilist-icon.svg"
+        }
+        "/cdn/ddd-static/favicon.ico" => "/cdn/misc/ddd-favicon.ico",
+        "/cdn/mdblist-static/favicon.ico" => "/cdn/misc/mdblist-favicon.ico",
+        "/cdn/moonbase/moonfin-client" => "/cdn/misc/moonfin-client.png",
+        "/cdn/ibb/fdbkXQdP/jellyseerr-poster-not-found.png" => {
+            "/cdn/misc/jellyseerr-poster-not-found.png"
+        }
+        _ => path,
+    };
+    if let Some(id) = path.strip_prefix("/cdn/award-logos/") {
+        if !id.is_empty()
+            && id.len() <= 48
+            && id.bytes().all(|c| c.is_ascii_lowercase() || c == b'-')
+        {
+            return get(&format!("{path}.svg")).or_else(|| get(&format!("{path}.png")));
+        }
     }
     if !path.starts_with('/') {
         return None;

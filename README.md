@@ -1,8 +1,22 @@
 # Ferrofin Enhanced 0.8.0 preview
 
-Add the [Ferrofin repository manifest](https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/main/manifest.json) in Dashboard → Plugins → Repositories, or download the [0.8.0 WASM](artifacts/0.8.0/ferrofin_enhanced.wasm) and [checksum](artifacts/0.8.0/SHA256SUMS). Back up the installed module and test on a separate server first.
+## Install from the Ferrofin plugin catalog
 
-**Waiting on Ferrofin.** Viewer-specific spoiler filtering, native artwork overlays and selective metadata updates need [host changes](FERROFIN-BLOCKERS.md). Live validation of 0.8.0 is still pending. See the [handoff](HANDOFF.md) for next steps.
+1. Open **Dashboard → Plugins → Repositories** and add a repository named **Ferrofin Enhanced**.
+2. Paste this URL and save the repository.
+
+   ```text
+   https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/main/manifest.json
+   ```
+
+3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
+4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
+
+For manual installation, download the [0.8.0 WASM](artifacts/0.8.0/ferrofin_enhanced.wasm) and [checksum](artifacts/0.8.0/SHA256SUMS), then follow [Install and check](#install-and-check).
+
+## Port status
+
+**Waiting on Ferrofin.** Viewer-specific spoiler filtering, native artwork overlays and selective metadata updates need [host changes](FERROFIN-BLOCKERS.md). Ferrofin has loaded 0.8.0 and registered all 12 tasks and the web client transformation. Catalog installation and end-to-end feature tests remain unverified. See the [handoff](HANDOFF.md) for next steps.
 
 A Rust wasm32-wasip2 backend for the original [Jellyfin Enhanced client in robzombie91/ferrofin-Enhanced](https://github.com/robzombie91/ferrofin-Enhanced/tree/fd183fb53a44d06a9646c156239ce5423e3f27b7). Targets the Ferrofin 1.6.1 plugin ABI 0.5.0.
 

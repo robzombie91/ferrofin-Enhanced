@@ -1,0 +1,250 @@
+Controller,Method,Path,Port status
+ArrProgressController,POST,/arr/progress,Partial adapter
+ArrProgressController,GET,/arr/progress/rev,Partial adapter
+ArrProgressController,GET,/arr/progress/item/{id},Partial adapter
+ArrProgressController,GET,/arr/progress/arrival,Partial adapter
+ArrSearchController,GET,/arr/search/context,Partial adapter
+ArrSearchController,POST,/arr/search/auto,Partial adapter
+ArrSearchController,GET,/arr/search/releases,Partial adapter
+ArrSearchController,POST,/arr/search/grab,Partial adapter
+ArrSearchController,POST,/arr/search/monitor,Partial adapter
+ArrSearchController,GET,/arr/search/add-options,Partial adapter
+ArrSearchController,POST,/arr/search/add,Partial adapter
+ArrSearchController,GET,/arr/search/status,Partial adapter
+CatchUpController,POST,/catchup/event,Partial adapter
+CatchUpController,GET,/catchup/events,Partial adapter
+CatchUpController,GET,/catchup/summary,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/status,Partial adapter
+JellyfinEnhancedController,GET,/tag-styles,Partial adapter
+JellyfinEnhancedController,GET,/tag-styles/catalog,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/validate,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/trigger-recently-added-scan,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/user-status,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/permission-audit,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/search,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/sonarr,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/radarr,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/sonarr/lookup/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/settings/{type},Partial adapter
+JellyfinEnhancedController,GET,/host-compat,Partial adapter
+JellyfinEnhancedController,GET,/jellyfin-urls,Client adaptation
+JellyfinEnhancedController,GET,/jellyseerr/{type}/{serverId},Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/request,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/request,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/quota,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/streaming-region,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/tv/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/tv/{tmdbId}/season/{seasonNumber},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/movie/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/movie-collections,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/movie/{tmdbId}/similar,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/movie/{tmdbId}/recommendations,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/movie/{tmdbId}/ratingscombined,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/tv/{tmdbId}/similar,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/tv/{tmdbId}/recommendations,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/tv/{tmdbId}/ratings,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv/network/{networkId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/movies/studio/{studioId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv/studio/{studioId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/trending,Partial adapter
+JellyfinEnhancedController,GET,/status-tags/trending,Partial adapter
+JellyfinEnhancedController,GET,/status-tags/series,Client adaptation
+JellyfinEnhancedController,GET,/jellyseerr/discover/movies,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/movies/upcoming,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv/upcoming,Partial adapter
+JellyfinEnhancedController,GET,/studio/{studioId},Client adaptation
+JellyfinEnhancedController,GET,/boxset/{boxsetId},Client adaptation
+JellyfinEnhancedController,GET,/person/{personId},Client adaptation
+JellyfinEnhancedController,GET,/people/info,Client adaptation
+JellyfinEnhancedController,GET,/genre/{genreId},Client adaptation
+JellyfinEnhancedController,GET,/jellyseerr/person/{personId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/person/{personId}/combined_credits,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv/genre/{genreId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/movies/genre/{genreId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/tv/keyword/{keywordId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/movies/keyword/{keywordId},Partial adapter
+JellyfinEnhancedController,GET,/tmdb/search/person,Partial adapter
+JellyfinEnhancedController,GET,/tmdb/search/keyword,Partial adapter
+JellyfinEnhancedController,GET,/tmdb/genres/movie,Partial adapter
+JellyfinEnhancedController,GET,/tmdb/genres/tv,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/filters/languages,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/filters/certifications/{mediaType},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/filters/watchproviders/{mediaType},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/genreslider/movie,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/discover/genreslider/tv,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/overrideRule,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/collection/{collectionId},Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/user,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/request/tv/{tmdbId}/seasons,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/watchlist,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/watchlist,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/sync-watchlist,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/import-users,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/settings/partial-requests,Partial adapter
+JellyfinEnhancedController,GET,/tmdb/validate,Partial adapter
+JellyfinEnhancedController,GET,/script,Packaged client
+JellyfinEnhancedController,GET,/js/{**path},Packaged client
+JellyfinEnhancedController,GET,/Configuration/jeAdmin.css,Packaged client
+JellyfinEnhancedController,GET,/Configuration/jeAdmin.js,Packaged client
+JellyfinEnhancedController,GET,/Configuration/page.js,Packaged client
+JellyfinEnhancedController,GET,/version,Packaged client
+JellyfinEnhancedController,GET,/cache-key,Packaged client
+JellyfinEnhancedController,GET,/private-config,Partial adapter
+JellyfinEnhancedController,GET,/public-config,Partial adapter
+JellyfinEnhancedController,GET,/bootstrap,Partial adapter
+JellyfinEnhancedController,GET,/bundle.js,Packaged client
+JellyfinEnhancedController,GET,/bundle.js.map,Packaged client
+JellyfinEnhancedController,GET,/tmdb/{**apiPath},Partial adapter
+JellyfinEnhancedController,GET,/watch-providers,Partial adapter
+JellyfinEnhancedController,POST,/usage/track,Partial adapter
+JellyfinEnhancedController,GET,/usage/fields,Partial adapter
+JellyfinEnhancedController,POST,/usage/preview,Partial adapter
+JellyfinEnhancedController,GET,/audio-language-tags,Plugin handler
+JellyfinEnhancedController,GET,/anilist/reviews,Partial adapter
+JellyfinEnhancedController,GET,/translate/languages,Partial adapter
+JellyfinEnhancedController,POST,/translate,Partial adapter
+JellyfinEnhancedController,GET,/awards/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/mdblist-ratings/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/ddd/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/ddd/usage,Partial adapter
+JellyfinEnhancedController,GET,/ddd/topics,Partial adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/ddd-triggers.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/ddd-triggers.json,Local storage adapter
+JellyfinEnhancedController,GET,/mdblist-ratings/account-status,Partial adapter
+JellyfinEnhancedController,GET,/locales,Packaged client
+JellyfinEnhancedController,GET,/logo/{size}/{file},Partial adapter
+JellyfinEnhancedController,GET,/cdn/{source}/{**path},Bundled subset
+JellyfinEnhancedController,GET,/fonts/{name},Packaged client
+JellyfinEnhancedController,GET,/locales/{lang}.json,Packaged client
+JellyfinEnhancedController,GET,/user-settings/{userId}/settings.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/shortcuts.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/elsewhere.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/settings.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/media-tags/export,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/media-tags/preview,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/media-tags/presets,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/media-tags/presets,Local storage adapter
+JellyfinEnhancedController,DELETE,/user-settings/{userId}/media-tags/presets/{presetId},Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/discovery-filter-profiles,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/discovery-filter-profiles,Local storage adapter
+JellyfinEnhancedController,DELETE,/user-settings/{userId}/discovery-filter-profiles/{profileId},Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/shortcuts.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/bookmark.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/bookmark.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/bookmark.json/add,Partial adapter
+JellyfinEnhancedController,DELETE,/user-settings/{userId}/bookmark.json/{bookmarkId},Partial adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/elsewhere.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/hidden-content.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/hidden-content.json,Local storage adapter
+JellyfinEnhancedController,GET,/user-settings/{userId}/spoilerblur.json,Local storage adapter
+JellyfinEnhancedController,POST,/user-settings/{userId}/spoilerblur.json,Local storage adapter
+JellyfinEnhancedController,GET,/admin/hidden-content-users,Partial adapter
+JellyfinEnhancedController,GET,/admin/hidden-content/{userId},Partial adapter
+JellyfinEnhancedController,POST,/admin/hidden-content/{userId}/unhide,Partial adapter
+JellyfinEnhancedController,POST,/admin/hidden-content/{userId}/hide,Partial adapter
+JellyfinEnhancedController,GET,/spoiler-blur/health,Local storage adapter
+JellyfinEnhancedController,DELETE,/spoiler-blur/health/{targetUserId},Local storage adapter
+JellyfinEnhancedController,GET,/spoiler-blur/apply-existing/preview,Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/apply-existing,Partial adapter
+JellyfinEnhancedController,GET,/spoiler-blur/apply-existing/status,Partial adapter
+JellyfinEnhancedController,GET,/spoiler-blur/movies/{movieId}/in-scope,Client adaptation
+JellyfinEnhancedController,GET,/spoiler-blur/series,Partial adapter
+JellyfinEnhancedController,GET,/spoiler-blur/user-prefs,Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/user-prefs,Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/series/{seriesId},Partial adapter
+JellyfinEnhancedController,DELETE,/spoiler-blur/series/{seriesId},Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/movies/{movieId},Partial adapter
+JellyfinEnhancedController,DELETE,/spoiler-blur/movies/{movieId},Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/collections/{collectionId},Partial adapter
+JellyfinEnhancedController,DELETE,/spoiler-blur/collections/{collectionId},Partial adapter
+JellyfinEnhancedController,POST,/spoiler-blur/pending/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,DELETE,/spoiler-blur/pending/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,POST,/continue-watching/hide/{itemId},Partial adapter
+JellyfinEnhancedController,POST,/next-up/hide/{itemId},Partial adapter
+JellyfinEnhancedController,DELETE,/continue-watching/hide/{itemId},Partial adapter
+JellyfinEnhancedController,DELETE,/next-up/hide/{itemId},Partial adapter
+JellyfinEnhancedController,GET,/reviews/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/reviews/ratings,Partial adapter
+JellyfinEnhancedController,POST,/reviews/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,POST,/reviews/admin/{userIdN}/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,DELETE,/reviews/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,GET,/reviews/admin/all,Partial adapter
+JellyfinEnhancedController,DELETE,/reviews/admin/{userIdN}/{mediaType}/{tmdbId},Partial adapter
+JellyfinEnhancedController,POST,/reset-all-users-settings,Partial adapter
+JellyfinEnhancedController,POST,/apply-user-settings,Partial adapter
+JellyfinEnhancedController,POST,/tag-cache/rebuild,Partial adapter
+JellyfinEnhancedController,GET,/tag-cache/summary,Partial adapter
+JellyfinEnhancedController,GET,/admin/leaving-soon,Partial adapter
+JellyfinEnhancedController,POST,/admin/leaving-soon/refresh,Partial adapter
+JellyfinEnhancedController,POST,/admin/configuration,Client adaptation (server-wide item looks disabled)
+JellyfinEnhancedController,POST,/admin/settings,Client adaptation
+JellyfinEnhancedController,GET,/admin/media-tags/export,Partial adapter
+JellyfinEnhancedController,POST,/admin/media-tags/preview,Partial adapter
+JellyfinEnhancedController,GET,/tag-cache/{userId},Partial adapter
+JellyfinEnhancedController,GET,/activity,Partial adapter
+JellyfinEnhancedController,GET,/whats-new,Partial adapter
+JellyfinEnhancedController,POST,/whats-new/dismiss,Partial adapter
+JellyfinEnhancedController,POST,/tag-data/{userId},Client adaptation
+JellyfinEnhancedController,GET,/item-stats/{userId}/{itemId},Client adaptation
+JellyfinEnhancedController,GET,/native-poster-tags/preview/{itemId},Partial adapter
+JellyfinEnhancedController,GET,/file-size/{userId}/{itemId},Client adaptation
+JellyfinEnhancedController,GET,/watch-progress/{userId}/{itemId},Client adaptation
+JellyfinEnhancedController,GET,/jellyseerr/issue,Partial adapter
+JellyfinEnhancedController,GET,/jellyseerr/issue/{id},Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/issue,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/issue/{id}/comment,Partial adapter
+JellyfinEnhancedController,POST,/jellyseerr/issue/{id}/status,Partial adapter
+JellyfinEnhancedController,POST,/UploadBrandingImage,Partial adapter
+JellyfinEnhancedController,GET,/BrandingStatus,Partial adapter
+JellyfinEnhancedController,GET,/BrandingImage,Partial adapter
+JellyfinEnhancedController,GET,/ElsewhereBrandingIcon,Partial adapter
+JellyfinEnhancedController,POST,/DeleteBrandingImage,Partial adapter
+JellyfinEnhancedController,GET,/arr/validate/sonarr,Partial adapter
+JellyfinEnhancedController,GET,/arr/validate/radarr,Partial adapter
+JellyfinEnhancedController,GET,/arr/identify-url,Partial adapter
+JellyfinEnhancedController,GET,/arr/series-slug,Partial adapter
+JellyfinEnhancedController,GET,/arr/series-slugs,Partial adapter
+JellyfinEnhancedController,GET,/arr/links,Partial adapter
+JellyfinEnhancedController,GET,/arr/movie-instances,Partial adapter
+JellyfinEnhancedController,GET,/active-streams/sessions,Partial adapter
+JellyfinEnhancedController,POST,/active-streams/broadcast,Partial adapter
+JellyfinEnhancedController,GET,/arr/queue,Partial adapter
+JellyfinEnhancedController,GET,/arr/history,Partial adapter
+JellyfinEnhancedController,GET,/arr/requests/pending-count,Partial adapter
+JellyfinEnhancedController,GET,/arr/requests,Partial adapter
+JellyfinEnhancedController,GET,/arr/requests/{requestId}/options,Partial adapter
+JellyfinEnhancedController,POST,/arr/requests/{requestId}/approve,Partial adapter
+JellyfinEnhancedController,POST,/arr/requests/{requestId}/decline,Partial adapter
+JellyfinEnhancedController,DELETE,/arr/requests/{requestId},Partial adapter
+JellyfinEnhancedController,GET,/arr/calendar,Partial adapter
+JellyfinEnhancedController,POST,/arr/calendar/user-data,Client adaptation
+JellyfinEnhancedController,GET,/proxy/avatar,Partial adapter
+JellyfinEnhancedController,GET,/items/by-providers,Client adaptation
+JellyfinEnhancedController,GET,/MaintenanceMode/Status,Partial adapter
+JellyfinEnhancedController,POST,/MaintenanceMode/Enable,Partial adapter
+JellyfinEnhancedController,POST,/MaintenanceMode/Disable,Partial adapter
+JellyfinEnhancedController,GET,/MaintenanceMode/Users,Partial adapter
+JellyfinEnhancedController,POST,/MaintenanceMode/Broadcast,Partial adapter
+JellyfinEnhancedController,GET,/{viewName},Packaged client
+LeavingSoonController,GET,/leaving-soon/items,Partial adapter
+LeavingSoonController,GET,/leaving-soon/list,Partial adapter
+MaintainerrController,GET,/maintainerr/item/{itemId},Partial adapter
+MaintainerrController,POST,/maintainerr/mark,Partial adapter
+MaintainerrController,POST,/maintainerr/unmark,Partial adapter
+MaintainerrController,POST,/maintainerr/postpone,Partial adapter
+QualityTagImagesController,GET,/quality-tag-images,Partial adapter
+QualityTagImagesController,POST,/quality-tag-images/{slug},Partial adapter
+QualityTagImagesController,DELETE,/quality-tag-images/{slug},Partial adapter
+QualityTagImagesController,GET,/quality-tag-image/{slug},Partial adapter
+ReclaimerrController,GET,/reclaimerr/overview,Partial adapter
+ReclaimerrController,GET,/reclaimerr/item/{itemId},Partial adapter
+ReclaimerrController,POST,/reclaimerr/mark,Partial adapter
+ReclaimerrController,GET,/reclaimerr/item/{itemId}/copies,Partial adapter
+ReclaimerrController,POST,/reclaimerr/unmark,Partial adapter
+ReclaimerrController,POST,/reclaimerr/postpone,Partial adapter
+ReclaimerrController,POST,/reclaimerr/request,Partial adapter
+ReclaimerrController,POST,/reclaimerr/requests/{requestId:int}/approve,Partial adapter
+ReclaimerrController,POST,/reclaimerr/requests/{requestId:int}/deny,Partial adapter
+ReclaimerrController,GET,/reclaimerr/user-audit,Partial adapter
+ReclaimerrController,POST,/reclaimerr/import-users,Partial adapter

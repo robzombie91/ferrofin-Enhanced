@@ -1,0 +1,80 @@
+{
+  "Display": {
+    "spoilerBlur":["Blur unwatched episode images",false],
+    "blurAmount":["Blur strength in pixels",15,3,40],
+    "blurTitles":["Hide unwatched episode titles until hover",false],
+    "hidePlayed":["Hide played movie and episode cards",false],
+    "showWatchProgress":["Show playback percentage on cards",false]
+  },
+  "Media tags": {
+    "showResolutionTag":["Resolution",false],
+    "showDynamicRangeTag":["HDR and Dolby Vision",false],
+    "showVideoCodecTag":["Video codec",false],
+    "showAudioInfoTag":["Audio codec and channels",false],
+    "showAudioLanguages":["Audio languages",false],
+    "showSubtitleLanguages":["Subtitle languages",false],
+    "showFileSizes":["File size",false],
+    "showItemBitrate":["Bitrate",false],
+    "ratingTagsEnabled":["Community rating",false],
+    "ratingTagsShowCritic":["Critic score",false],
+    "ageRatingTagsEnabled":["Age rating",false],
+    "genreTagsEnabled":["Genres",false],
+    "showYear":["Release year",false],
+    "statusTagsEnabled":["Series status",false],
+    "tagsHideOnHover":["Hide tags on hover",false],
+    "tagPosition":["Tag position","Bottom left",["Bottom left","Bottom right","Top left","Top right"]]
+  },
+  "Playback": {
+    "autoPauseEnabled":["Pause when leaving this tab",false],
+    "autoResumeEnabled":["Resume on return after automatic pause",false],
+    "autoPipEnabled":["Request picture-in-picture when leaving the tab",false],
+    "pipButtonEnabled":["Show picture-in-picture action in Enhanced",false],
+    "jumpBackButtonEnabled":["Show jump back action in Enhanced",false],
+    "longPress2xEnabled":["Hold the video to play at double speed",false],
+    "pauseScreenEnabled":["Show title and time when paused",false],
+    "pauseScreenDelaySeconds":["Pause overlay delay in seconds",3,0,60],
+    "showRatingInPlayer":["Include community rating on pause overlay",false]
+  },
+  "Auto skip": {
+    "autoSkipIntro":["Intros",false],
+    "autoSkipOutro":["Credits",false],
+    "autoSkipRecap":["Recaps",false],
+    "autoSkipPreview":["Previews",false],
+    "autoSkipCommercial":["Commercials",false]
+  },
+  "Subtitles": {
+    "customSubtitles":["Style native video captions",false],
+    "subtitleSize":["Caption size in percent",100,50,250],
+    "subtitleColor":["Text color","#ffffff","color"],
+    "subtitleBackground":["Background color","#000000","color"],
+    "subtitleTransparent":["Transparent background",false],
+    "subtitleOutline":["Dark text outline",false],
+    "subtitleFont":["Font","sans-serif",["sans-serif","serif","monospace"]]
+  },
+  "Random picker": {
+    "randomButtonEnabled":["Show random picker in header",false],
+    "randomIncludeMovies":["Include movies",false],
+    "randomIncludeShows":["Include series",false],
+    "randomUnwatchedOnly":["Unwatched only",false],
+    "randomScopeCurrentContainer":["Prefer the open collection or playlist",false],
+    "randomSourceId":["Pinned collection or playlist ID","","id"]
+  },
+  "Keyboard": {
+    "shortcuts":["Enable video shortcuts",false],
+    "seekSeconds":["Seek interval in seconds",10,1,120],
+    "panelKey":["Open Enhanced","e","key"],
+    "bookmarkKey":["Add bookmark","b","key"],
+    "backKey":["Seek backward","j","key"],
+    "forwardKey":["Seek forward","l","key"],
+    "pipKey":["Picture-in-picture","","key"],
+    "pauseKey":["Play or pause","","key"]
+  },
+  "Service links": {
+    "seerrUrl":["Seerr","","url"],
+    "sonarrUrl":["Sonarr","","url"],
+    "radarrUrl":["Radarr","","url"],
+    "lidarrUrl":["Lidarr","","url"],
+    "bazarrUrl":["Bazarr","","url"],
+    "maintainerrUrl":["Maintainerr","","url"]
+  }
+}

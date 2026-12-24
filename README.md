@@ -1,677 +1,171 @@
-<p align="center">
-  <img src="docs/images/icon.png" alt="Jellyfin Enhanced" width="380">
-</p>
+# Ferrofin Enhanced 0.8.0 preview
 
-<h3 align="center">Everything you wish Jellyfin's web app already did, in one plugin.</h3>
+Add the [Ferrofin repository manifest](https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/main/manifest.json) in Dashboard → Plugins → Repositories, or download the [0.8.0 WASM](artifacts/0.8.0/ferrofin_enhanced.wasm) and [checksum](artifacts/0.8.0/SHA256SUMS). Back up the installed module and test on a separate server first.
 
-<p align="center">
-  Request new movies right from search · Watch shows without spoilers · See 4K, HDR and Atmos on every poster<br>
-  Keyboard shortcuts · Bookmarks · A release calendar · Reviews · Live "who's watching" · and a lot more
-</p>
+**Waiting on Ferrofin.** Viewer-specific spoiler filtering, native artwork overlays and selective metadata updates need [host changes](FERROFIN-BLOCKERS.md). Live validation of 0.8.0 is still pending. See the [handoff](HANDOFF.md) for next steps.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Jellyfin-12.x-AA5CC3?logo=jellyfin&logoColor=00A4DC&labelColor=black" alt="Jellyfin 12.x">
-  <img src="https://img.shields.io/github/last-commit/n00bcodr/Jellyfin-Enhanced/main?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMyAzYTkgOSAwIDAgMC05IDlIMWwzLjg5IDMuODkuMDcuMTRMOSAxMkg2YzAtMy44NyAzLjEzLTcgNy03czcgMy4xMyA3IDctMy4xMyA3LTcgN2MtMS45MyAwLTMuNjgtLjc5LTQuOTQtMi4wNmwtMS40MiAxLjQyQTguOTU0IDguOTU0IDAgMCAwIDEzIDIxYTkgOSAwIDAgMCAwLTE4em0tMSA1djVsNC4yOCAyLjU0LjcyLTEuMjEtMy41LTIuMDhWOEgxMnoiLz48L3N2Zz4=&label=Updated&labelColor=black&color=00A4DC&cacheSeconds=3600" alt="Last updated">
-  <img alt="Downloads for 12.x" src="https://img.shields.io/github/downloads/n00bcodr/Jellyfin-Enhanced/latest/Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip?displayAssetName=false&label=12.x%20downloads&labelColor=black&color=00B3A4&cacheSeconds=60&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSA5aC00VjNIOXY2SDVsNyA3IDctN3pNNSAxOHYyaDE0di0ySDV6Ii8+PC9zdmc+">
-  <a href="https://discord.gg/EYNFf7y4CG"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white&labelColor=black"></a>
-</p>
+A Rust wasm32-wasip2 backend for the original [Jellyfin Enhanced client in robzombie91/ferrofin-Enhanced](https://github.com/robzombie91/ferrofin-Enhanced/tree/fd183fb53a44d06a9646c156239ce5423e3f27b7). Targets the Ferrofin 1.6.1 plugin ABI 0.5.0.
 
-<p align="center">
-  <a href="https://github.com/n00bcodr/Jellyfin-Enhanced/actions/workflows/regression.yml"><img alt="Regression tests" src="https://img.shields.io/github/actions/workflow/status/n00bcodr/Jellyfin-Enhanced/regression.yml?branch=main&label=Tests&logo=github&logoColor=white&labelColor=black&cacheSeconds=3600"></a>
-  <a href="tests/README.md"><img alt="Browser Tests: 474" src="https://img.shields.io/badge/Browser%20Tests-474-00A4DC?logo=googlechrome&logoColor=white&labelColor=black"></a>
-  <a href="tests/README.md"><img alt="Backend Tests: 2.6k" src="https://img.shields.io/badge/Backend%20Tests-2.6k-00A4DC?logo=dotnet&logoColor=white&labelColor=black"></a>
-  <a href="tests/README.md"><img alt="Frontend Tests: 2.6k" src="https://img.shields.io/badge/Frontend%20Tests-2.6k-00A4DC?logo=javascript&logoColor=white&labelColor=black"></a>
-</p>
+[Port status and next-session handoff](HANDOFF.md)
 
-<p align="center">
-  <a href="#-install-in-a-minute"><b>Install</b></a> ·
-  <a href="#%EF%B8%8F-the-tour"><b>Tour</b></a> ·
-  <a href="https://n00bcodr.github.io/Jellyfin-Enhanced/"><b>Documentation</b></a> ·
-  <a href="#-common-questions"><b>FAQ</b></a> ·
-  <a href="https://discord.gg/EYNFf7y4CG"><b>Discord</b></a>
-</p>
-
-<p align="center">
-  <img src="docs/images/readme/hero.webp" alt="A quick tour: quality tags on posters, then a movie page with ratings, streaming availability, reviews, awards, cast ages and Seerr recommendations" width="100%">
-</p>
-
-## 🪼 What is Jellyfin Enhanced?
-
-[Jellyfin](https://jellyfin.org) is a free media server you run yourself, like your own private Netflix. **Jellyfin Enhanced** is a free server plugin that adds browsing and playback tools to your server's web interface, including compatible official mobile and desktop playback modes.
-
-- **Install it once, on the server.** Everyone who uses your server gets the new features. There is nothing to install on phones, TVs or computers.
-- **Every person picks what they want.** Press <kbd>?</kbd> outside an input or textarea in Jellyfin to open the Enhanced panel and switch features on or off for yourself.
-- **Choose the features you want.** Whoever runs the server chooses which features are available and how they're set up by default; many start switched off. Connecting [Seerr](https://github.com/seerr-team/seerr), Sonarr, Radarr, TMDB or MDBList adds even more.
+[0.8.0 metadata setup, migration and verification](BATCH-0.8.0.md)
 
-**🍿 For viewers:** [Poster tags](#%EF%B8%8F-see-quality-at-a-glance) · [Richer movie pages](#-richer-movie-and-show-pages) · [A better player](#%EF%B8%8F-a-better-player) · [Shortcuts](#%EF%B8%8F-the-enhanced-panel-and-shortcuts) · [Random](#-cant-decide)<br>
-**👨‍👩‍👧 For households:** [Spoiler Guard](#-watch-without-spoilers) · [Hide things](#-keep-your-home-screen-tidy) · [Reviews and Activity](#-share-it-with-your-household) · [Phones](#-on-your-phone)<br>
-**🛠️ For whoever runs the server:** [Requests](#-request-anything-right-from-search) · [Calendar](#-see-whats-coming) · [Active Streams](#-see-whos-watching-right-now) · [Admin tools](#%EF%B8%8F-tools-for-the-server-admin)
+[0.7.0 changes, upgrade checklist and Seerr automation](BATCH-0.7.0.md)
 
-## ⚡ Install in a minute
+[0.6.0 changes, maintenance recovery and migration](BATCH-0.6.0.md)
 
-1. In Jellyfin, open **Dashboard → Plugins → Repositories** and click **➕**.
-2. Give it a name (for example `Jellyfin Enhanced`), paste this repository URL, and save:
-   ```
-   https://raw.githubusercontent.com/n00bcodr/jellyfin-plugins/main/manifest.json
-   ```
-3. Open the **Catalog** tab, find **Jellyfin Enhanced**, and click **Install**.
-4. **Restart** Jellyfin and refresh your browser (<kbd>Ctrl</kbd>+<kbd>F5</kbd>). Press <kbd>?</kbd> outside an input or textarea, or choose **Enhanced Panel** in the drawer. On Jellyfin 12, choose **Jellyfin Enhanced** in the avatar menu. If the panel opens, JE’s web tools have loaded.
+## Scope
 
-> [!IMPORTANT]
-> JE supports **Jellyfin 12.x**. On Jellyfin 10.11, the catalog keeps offering JE 12.19, the last release built for it. Something not working? See the [installation guide](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/installation/installation/) and [troubleshooting](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/installation/troubleshooting/).
+This build replaces the earlier custom form with the original HTML, CSS, scripts, icons and localization files. The dashboard and the user menu retain the name Jellyfin Enhanced where the original client expects it. The server lists the plugin as Ferrofin Enhanced. The 14 admin tabs, section engine, descriptions, search, shortcut editor and tag controls come from the pinned fork. Browser modules remain JavaScript. Rust handles plugin registration, bundling and delivery, authentication checks, configuration projections, user state, styles and service adapters.
 
-<details>
-<summary>First admin settings and defaults</summary>
+**This is an incomplete backend port.** Controls from the original are visible even when a corresponding server feature is unavailable. A saved setting says that the value was stored. It does not confirm that a related service or scheduled job ran. Do not rely on this preview to enforce access restrictions, user maintenance, content filtering or spoiler protection.
 
-Open **Dashboard → Plugins → Jellyfin Enhanced** next. **Overview** shows status and quick actions. Configure features in **Display**, **Playback**, **Pages**, **Seerr**, **\*arr**, **Elsewhere & Reviews**, **Extras**, **Keyboard** and **Admin**; **Docs** links to the guides.
+[PARITY.csv](PARITY.csv) inventories 249 HTTP method and path declarations in the original controllers. It is a source inventory, not a test pass rate. Packaged client entries serve embedded files. Local storage adapters use Ferrofin state. Client adaptations use Ferrofin web APIs. Partial adapters implement only part of the upstream behavior. The controllers are only one layer. Original middleware, background services and event consumers have separate requirements.
 
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Custom Pause Screen** | On | Shows the pause overlay after the personal delay, initially 5 seconds. |
-| **Enable Bookmarks Feature** | On | Saves playback timestamps. |
-| **Enable Random Button** | On | Adds random browsing. |
-| **Auto-pause on tab switch** | On | Sets the starting **Auto-pause** preference. |
-| **Show available audio languages on item detail page** | On | Sets the starting audio-language preference. |
+### Implemented paths and limits
+ 
+- TMDB connection testing uses the unsaved key from an admin-only JSON POST. Save the key for runtime access. The client receives a TmdbEnabled flag. The server requests TMDB configuration, genres and watch providers over HTTPS. Viewer access depends on the current Ferrofin policy described below. TMDB needs public HTTPS access only. Do not add it to the private HTTP grant. The legacy GET validation path tests the stored key only.
 
-Main media-tag preferences start off, as do Seerr, Spoiler Guard, Activity, Requests, Calendar, Hidden Content, Catch Up and Active Streams. Elsewhere starts on, but its TMDB key is initially empty. Add a key to use it.
+- The original client loads its 216-module manifest in groups. All 33 bundled locales and the admin page assets are included. Local assets cover only a subset of the original CDN. Browser-specific differences may remain.
+- The dashboard loads and updates native Ferrofin plugin configuration. Changes compare expected fields before a full read/merge/write. Concurrent updates are not atomic. The admin read and write APIs are restricted by Ferrofin. API keys entered here are stored in server plugin configuration.
+- User settings, shortcuts, bookmarks, hidden content, Elsewhere preferences and filter profiles use per-user host state. Applying admin settings copies supported fields when a user next refreshes. The 98 settings mappings are joined by 17 Hidden Content defaults. The original 0.2 profile remains in place. A new profile starts from compatible preferences and bookmarks in that profile. New edits are not copied back to 0.2. Use the optional migration tool for selected C# settings.
+- Media tags use the signed-in user's library API. Server-wide item looks are hidden until per-user library access checks can be verified. Personal looks remain available. The administrator snapshot and poster preview are described below. Native clients receive original artwork. The style editor supports the original color tables with palette tints, luminance and contrast adjustments. The personal preset store includes three built-in presets, import previews and export. Validation differs from the .NET version.
+- Branding images are public web artwork. Only admins can upload and delete them. This version accepts PNG, JPEG, ICO, GIF and WebP up to 1 MiB, subject to the plugin's state quota. It adapts web logos and favicons in the browser. It cannot rewrite Ferrofin's static files.
+- The local Ferrofin API key supports session reads, broadcasts, account lookups, library matching and moderation. Admins can test, save or remove the key. The plugin stores it in plaintext in server-side plugin state. Treat state backups as sensitive. The key is never returned through the settings form. Use a dedicated key and revoke it in Ferrofin when retiring the plugin.
+- Arr admins can check configured services, inspect queues, history and calendars, search for releases, add or monitor a title, and send a release to the download client. These operations can make real changes. Progress and arrival matching require the local API key and matching provider IDs. Matching is limited to movies, series, seasons and episodes. Identification checks saved destinations.
+- Seerr supports parts of discovery, requests, watchlists, issues, request management and user linking. The manual account import sends unblocked Ferrofin IDs to the first configured Seerr URL. Save the exclusion list before importing. Audit and link checks read up to 20,000 accounts across 100 pages. Viewer requests require a linked account and evidence of unrestricted access. A missing policy field can prevent access. Automatic account imports are optional. Watchlist tasks are described below.
+- Personal bookmarks, hiding from Continue Watching and Next Up, local reviews, Catch Up, spoiler preferences, quality images and manual maintenance notices use plugin state. Spoiler filtering remains client-side. Opt-in maintenance actions can disable accounts and revoke sessions.
+- Partial provider support includes AniList, MDBList, Does the Dog Die, TMDB, Wikidata awards for titles and people, and translation. The declared destinations are listed in Cargo.toml. A public translation endpoint may need a build-time egress change. Local usage counters cover a subset of events.
 
-</details>
+## NetFin desktop layout in 0.5.12
 
-Start with the [quick start](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/) or [settings overview](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/settings-overview/).
+On NetFin series pages the episode strip and Seasons each occupy a full row. This adjustment leaves the cast, mobile and TV layouts alone.
 
-## 🗺️ The tour
+## Japanese movie titles in 0.5.11
 
-> The screenshots and recordings illustrate configured features on Jellyfin 12. They do not show fresh-install defaults; some recordings display an older plugin version.
+The web client checks verified movie ID pairs after explicit AniList IDs and before title searches. The first mapping links [Pokémon: The First Movie](https://www.wikidata.org/wiki/Q834799) (TMDB 10228) to [AniList 528](https://anilist.co/anime/528/).
 
-### 🔎 Request anything, right from search
+When the library title and year give no AniList match, the plugin can use the saved TMDB key and the movie’s TMDB ID to look up its Japanese original title, English title and original release year. It retries AniList with those names and that year. Ambiguous matches are skipped. An explicit AniList ID still takes priority. No metadata is written to the library.
 
-Search Jellyfin as usual to find Seerr results below your library matches. Request a missing title with one click. Your request goes to whoever runs the server, who can approve it from inside Jellyfin.
+## Local icons in 0.5.9
 
-<p align="center"><img src="docs/images/readme/seerr-request.webp" alt="Searching for 'spider' shows library movies with quality tags, then Seerr results; one click requests a movie" width="100%"></p>
+The plugin serves review logos, dashboard icons, award badges, Rotten Tomatoes icons, the Seerr poster placeholder and country flags locally. The Metadata Icons setting supplies icons for 18 domains. Other metadata links retain their text. See [icon sources](port/icons/README.md) for credits. Hard-refresh after upgrading to load the updated web scripts.
 
-- **Request movies and shows** from search results, detail pages and discovery pages, including **4K** and **specific seasons**.
-- **Recommendations and "Similar"** rows on every movie and show page, with request buttons.
-- **Browse and discover** by genre, network, studio, actor, collection or tag, plus a **Recommendations** page with trending and popular titles. Studio and network pages show their movies and series side by side, with an All / Movies / Series switch.
-- **Smarter search:** type `Dune (2021)` to match a specific year, and optionally hide Seerr results you already have in Jellyfin.
-- **Automatic requests:** when you're close to the end of a season, the next season is requested for you. The same works for the next movie in a collection.
-- **More request options:** pick the server, quality profile and folder when requesting, see your request quota, and use **Request More** on a show to add missing seasons.
-- **Watchlist sync** between Seerr and Jellyfin, in both directions ([KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) shows the Jellyfin side as a watchlist).
-- **Report a problem** (video, audio, subtitles or other) straight to Seerr from the item page.
-- **Fix shows Seerr can't match:** for a series with no TVDB match (common with anime), pick the right one, or type its TVDB ID, before you request it.
-- **Parental controls are respected.** Results follow each user's rating limit and blocked tags.
+## AniList movie and series matching in 0.5.8
 
-<p align="center"><b>Recommendations page (enabled separately)</b><br><img src="docs/images/readme/recommendations.webp" alt="Seerr Recommendations page with Trending and Popular rows" width="100%"></p>
+Turn on **Elsewhere → AniList → Show AniList Reviews**. Existing AniList IDs take priority. For movies and series marked Anime or Animation, and titles without genres, the web client can also load reviews without an AniList or TMDB ID. When enabled, the fallback sends the title, original title, media format and release year to AniList for search. It accepts only one matching entry with the same release year and a matching title or alias after normalization. Incomplete or conflicting results are skipped. Regional cuts and compilations may remain unmatched. The detail page interleaves up to ten reviews from each external provider. Expand Reviews as an administrator for a diagnostic when AniList returns no cards. Test on the main series page or a movie. Season and episode pages do not fetch external reviews. No library metadata is changed. Non-admin viewers need the local Ferrofin key configured and an unrestricted account.
 
-<p align="center"><b>Requests, with approve and decline for authorized managers</b><br><img src="docs/images/readme/requests.webp" alt="Requests page showing pending requests with approve and decline buttons" width="100%"></p>
+## Series schedules, activity and TMDB in 0.5.6
 
-Configure a [Seerr](https://github.com/seerr-team/seerr) server in the admin **Seerr** tab. Each requesting user needs a Seerr account linked to their Jellyfin user ID and the appropriate permissions; optional automatic import can attempt to create that link. Approval follows Seerr policy, so requests do not necessarily wait for a Jellyfin administrator.
+This release combines the work planned for 0.5.4 through 0.5.6. Save a dedicated local Ferrofin API key for viewer policy checks and activity. Save the TMDB key for schedules and external data.
 
-<details>
-<summary>Seerr settings, automation and details</summary>
+- **Series badges** use the signed-in library and TMDB series ID. Badges can show the last and next air dates, season counts and finale information. When a special aired last, the client tries the latest regular season for the previous regular episode. A missing match, denied request or provider failure leaves library status available. These are series badges, not a separate episode calendar.
+- **Activity** reads current history when the page opens. It shows the latest playback per title and user, current favorites without dates, and local movie and series reviews when enabled. The feed pages through up to 2,000 entries, 200 at a time. Repeat play history is optional. Large libraries or many accounts may exceed host request limits. If the server is unavailable the client can still show personal watch history.
+- **Review privacy before upgrading.** Enabling Activity Feed with the own-only switch off shares past activity with unrestricted viewers. With own-only on, admins and unrestricted Trusted users can still see shared activity. Non-admin shared results exclude hidden and disabled authors and require viewer-visible titles. Restricted viewers receive personal activity only. Active Streams has independent permissions.
+- **TMDB** allows administrators and unrestricted viewers to use the supported title, episode, season, release, review and search routes. Viewers limited only by a maximum parental rating can receive schedule fields for a rated series when Ferrofin returns the exact series under their user ID and its TMDB ID matches. They cannot browse full external metadata. Other restrictions or unverifiable access keep library status only. Genre and provider lookups remain available.
+- Ferrofin 1.6.1 omits unset optional parental ratings. The shared policy check now accepts that format and rejects blocked folders and parental sub-ratings. Check existing Seerr automation settings because previously skipped unrestricted users can now qualify.
 
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Seerr integration** | Off | Enables the integration. |
-| **Seerr URL(s) (One per line)** | Empty | Connects to your Seerr server. |
-| **Seerr API Key** | Empty | Authenticates server requests. |
-| **Enable Recommendations Page** | Off | Enables the standalone page; also choose its delivery under **Pages**. |
-| **Enable 4K Requests** | Off | Offers 4K movie requests, subject to permissions. |
-| **Enable 4K TV Requests** | Off | Offers 4K TV requests, subject to permissions. |
-| **Show advanced request options** | Off | Offers advanced fields to authorized users. |
-| **Show "Report Issue" button on items** | Off | Adds issue reporting, subject to Seerr permissions. |
+## Automatic Seerr account imports in 0.5.3
 
-Administrator automation settings:
+**Check the auto-import toggle and save exclusions before upgrading.** A previously saved enabled setting can now create real Seerr accounts when the web client checks access. The default is off. Configure both API keys and verify the first Seerr URL. The client can only request an import for its signed-in user. Use the scheduled task below to include users who have not opened the web client.
 
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Automatic Advance Season Requests** | Off | Enables next-season requests. |
-| **Episodes Remaining Threshold** | 2 | Sets the remaining-episode threshold for season requests. |
-| **Require All Prior Episodes Watched** | Off | Adds a prior-episode watched requirement. |
-| **Enable Auto Movie Requests** | Off | Enables requests for the immediately following collection part. |
-| **When movie starts** | Off | Requests the next collection part as soon as a movie starts; either selected trigger can fire. |
-| **After X minutes watched** | On | Requests the next collection part after playback reaches the minutes threshold; either selected trigger can fire. |
-| **Minutes Watched Threshold:** | 20 | Sets the playback-position threshold in minutes. |
-| **Only request if released** | On | Checks the next movie's release date. |
-| **Quality Profile Mode:** | Default | Uses the default request quality mode. |
-| **Sync Seerr Watchlist → Jellyfin** | Off | Enables this watchlist-sync direction independently. |
-| **Sync Jellyfin Watchlist → Seerr** | Off | Enables the reverse sync direction independently. |
+Both automatic paths skip excluded, disabled, restricted and already linked users. They require a complete Seerr account list within 100 pages and 20,000 results and verify the new links after import. A failed confirmation can mean the account was created but the link is not yet visible. Check Seerr before retrying.
 
-Movie automation needs a TMDB key and matching movie ID. It inspects the immediately following collection part without skipping ahead to a later missing movie. Jellyfin watchlist membership uses the Likes flag. [Seerr features](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/seerr/seerr-features/) · [Settings and automatic-request quality options](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/seerr/seerr-settings/) · [Permission audit](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/seerr/permission-audit/)
+## Event automation in 0.5.1
 
-</details>
+Ferrofin delivers library batches and playback starts and stops while the plugin is enabled. Save the local API key and enable the relevant settings. No separate timer is needed. The host may drop events under load. The dashboard tasks can reconcile missed watchlist additions, existing titles and tag snapshots.
 
-### 🫣 Watch without spoilers
+- **Spoiler Guard** can protect a series on the first start of season 1 episode 1. The plugin checks play count, position and series progress. Manual opt-outs are remembered. Successful Seerr requests can pre-arm a TMDB ID. When new movies or series arrive, the plugin checks each account and the configured library scope before applying pending or automatic protection. Metadata-only updates do not re-arm titles. Restricted or unverifiable viewers are skipped. Reload an open page to refresh its guard list.
+- **Seerr watchlist sync** checks newly added IDs when enabled. Only matching items are eligible for likes. This event only imports additions.
+- **Maintenance reminders** target selected non-admin sessions during active manual or scheduled maintenance. The plugin verifies the current session, user and title and limits reminders to one per session every five minutes.
+- **Admin tag snapshots** support small metadata updates. Additions, removals and larger changes trigger a rebuild on the next read. An initial rebuild is still required.
 
-Spoiler Guard hides unwatched episode images and details so you can browse without spoilers. Once you’ve watched an episode, it looks normal.
+Events are best-effort. Long scans and large account lists can hit the host deadline. Check Ferrofin logs for automation warnings. Verify these workflows on a test server before enabling them for all users.
 
-An admin must enable **Enable Spoiler Guard** (off by default). Then turn on **Spoiler Guard** for a show, movie or collection. Unwatched thumbnails use the show's artwork, or blur if your admin prefers. Titles, plots, ratings, chapter names and guest stars are hidden.
+## Changes in 0.5.0
 
-<p align="center"><img src="docs/images/readme/spoiler-guard-compare.webp" alt="Configured Blur images mode: later episodes blurred and renamed, compared with protection off" width="100%"></p>
+The last 33 HTTP declarations in the inventory now have handlers or packaged equivalents. The 0.5.0 inventory classified 193 of the 249 declarations as partial. The activity backend brought the current count to 194. These counts describe routing coverage. They do not measure feature parity. This build was tested with mock HTTP responses and plugin state, without live service writes.
 
-- Supported Jellyfin images and metadata are protected **on the server**, including for native TV and phone clients.
-- It's **per person**: turning it on for yourself doesn't change anything for anyone else. You can also choose which details stay visible for you, such as ratings or the cast.
-- Server protection also covers supported **trickplay previews**, **chapter lists** and **search metadata**. JE's web interface additionally suppresses its **Reviews** panel; other clients using the Reviews API need their own corresponding UI behavior.
-- Admins can turn it on automatically when someone starts a new show, requests one, or when a new title lands in the library, for shows, movies or only certain libraries.
+### Leaving Soon and removal tools
 
-<details>
-<summary>▶️ See it in action</summary>
-<p align="center"><img src="docs/images/readme/spoiler-guard.webp" alt="Configured Blur images mode: watched episodes retain artwork while protected episodes are blurred with hidden titles" width="100%"></p>
-</details>
+Configure a dedicated Ferrofin key and the selected provider's own credentials. Reclaimerr takes precedence when enabled. The page reuses provider membership between refreshes. Browser badges reuse the viewer's list for one minute. Non-admin reads require an unrestricted viewer policy. Missing policy information can block them. The **Leaving soon home row** toggle displays up to 20 visible titles on the Ferrofin web home page, earliest removal first. Dated titles show the removal date in the browser’s locale. The toggle defaults to on. Turn it off if you already use a KefinTweaks row. The row requires the web transform and does not register native Home Screen Sections.
 
-<sub>[Spoiler Guard docs →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/spoiler-guard/spoiler-guard-features/)</sub>
+For a read-only list without a removal tool, enter up to 20 existing collection names under Media Tags → Leaving soon → Leaving collections, one per line. A dedicated Ferrofin key is still required. Names match exactly ignoring case and surrounding whitespace. Use unique names because only the first visible collection per name is read. The server checks direct members against the viewer’s library and honors Hide watched. Admin refresh counts unique members before watched filtering. Collections supply no deletion dates or removal actions. They are used when the selected provider lacks usable configuration. A failed request to a configured provider still returns an error.
 
-### 🏷️ See quality at a glance
+**Marking a title or approving a request can cause permanent media deletion.** Use a test library first. Test the list, item status and user audit before enabling writes. Avoid duplicate submissions after a timeout or failed refresh. Check the provider's state directly before retrying.
 
-Every poster gets small badges, so you can tell at a glance what you're about to watch.
+- Maintainerr reads active deletion collections and paged membership. Mark checks type and library membership and prefers manual collections with rules disabled. Ambiguous destinations are rejected. Keeping and postponing require a current membership.
+- Reclaimerr requires version 0.6.15 or later. Its administrator paths cover holds, recent removals, matching movie versions and series copies, scheduling, keeping, postponing, reviewing requests, account audits and imports. Scheduling requires a unique TMDB result and a linked media-server item. Season scheduling also requires a matching season. Proxy-based lookups require a trusted configuration and an active linked account. Dates use UTC. The audit checks account linkage and active status. It cannot certify token scopes.
+- User deletion requests require Reclaimerr 0.6.25 or later, the request toggle and one linked active account. The list and item menu check request eligibility. Before filing, the plugin checks for a pending request for the same media type and provider ID. The requester sees whether an existing request is theirs. Concurrent submissions can still race. Only an administrator can approve or deny one. The import accepts one Jellyfin provider and uses preview revisions for accounts ready to create. It skips existing links and leaves ambiguous rows for review.
 
-<p align="center"><img src="docs/images/readme/library-tags.webp" alt="Movie library with quality, genre, language, age rating and score badges on every poster" width="100%"></p>
+### Dashboard tasks
 
-| Badge | What it shows |
-|---|---|
-| **Quality** (top left) | Resolution (8K, 4K, 1080p…), source (BluRay, DVD, HDTV, VHS…), HDR, Dolby Vision, HDR10+, IMAX, 3D, codec, and audio such as Atmos, DTS:X, TrueHD and 7.1. It can describe matching audio tracks in *your* preferred language, with fallback to other tracks when no match exists |
-| **Genre** (top right) | Icons for up to three genres, which expand into their names when you hover |
-| **Language** (bottom left) | Up to three distinct flags for audio languages. On shows, a dimmed flag means that dub doesn't cover every episode |
-| **Age rating** (bottom right) | The parental rating (PG-13, TV-MA, FSK 12, BBFC 15…), colour-coded by rating board |
-| **Ratings** (bottom right) | The community and critic scores from your metadata (usually TMDB and Rotten Tomatoes), plus (optionally) the average rating from people on your server |
-| **People** (cast photos) | Each actor's age now and at release, and their birthplace |
+Ferrofin Enhanced registers twelve tasks. The operator controls their schedule in Ferrofin. The dashboard actions also run synchronously, so large libraries may exceed the host's request or state limits. Inspect the last run and provider state after any failure. A multi-user operation can complete for some users before an error.
 
-<p align="center"><img src="docs/images/readme/cast-tags.webp" alt="Cast row with each actor's age, age at release and birthplace" width="100%"></p>
+- **Fetch Ratings from MDBList** refreshes cached ratings in batches and checks the quota reserve.
+- **Refresh playback history** captures recent playback when repeat play history is enabled.
+- **Remove watched requests from Seerr** permanently deletes eligible request records when enabled. Back up Seerr before scheduling this task.
+- **Reconcile maintenance access** applies and restores account restrictions. Schedule every minute before using timed or scheduled restrictions.
+- **Refresh Leaving Soon** refreshes removal provider membership.
+- **Refresh Enhanced metadata** checks ten movies or series per run and requests a normal refresh for missing provider tags or community scores. See [provider setup](BATCH-0.8.0.md).
+- **Import Ferrofin users to Seerr** checks for missing accounts when automatic import is enabled. Schedule this before watchlist tasks if you want new accounts included.
+- **Sync watchlists from Seerr to Ferrofin** adds likes for matching movies and series. Requested media can be included independently. Enable re-addition prevention to remember imports for the configured retention period.
+- **Sync watchlists from Ferrofin to Seerr** adds liked titles to the linked Seerr account. Save exclusions and enable the desired directions first. Both directions require unrestricted accounts and unique library matches by type and TMDB ID.
+- **Sync watchlist removals** is optional. Schedule it after the enabled addition tasks. Its first run records titles present on both lists. Later runs can clear Ferrofin likes or remove Seerr entries according to the selected policy. The default lets Ferrofin removals propagate to Seerr. Changing the account link, Seerr URL or policy resets the baseline when observed. Records expire after the configured retention period. Library files are unaffected.
+- **Apply Spoiler Guard** adds guard entries for unwatched titles in the saved scope. The task skips started titles. The interactive preview and apply controls let you choose. Check the preview before applying. Health reports record unreadable profiles. Acknowledging one leaves the profile untouched. The web client handles presentation. The plugin cannot strip spoilers from other clients' server responses.
+- **Rebuild media tags** creates an opt-in administrator snapshot with a default limit of 2 MiB (configurable from 1 to 16 MiB) and up to 256 pages of 100 items. The snapshot includes per-version stream facts, container and size when available. Rebuild existing snapshots to populate the new fields. It requires room for the previous and new snapshots during a rebuild. After changing library exclusions, rebuild the snapshot. The plugin scans remaining virtual folders individually and deduplicates shared items. An item present in any included library can appear. A snapshot with different exclusions is withheld. Spoiler Guard disables the shared admin snapshot. Eligible viewers can opt into separate filtered snapshots that honor library exclusions.
 
-Native Poster Tags adds your chosen tags to posters in eligible native apps. Choose your tag categories in the personal panel.
+### Web and dashboard
 
-<details>
-<summary>Tag settings and how native posters work</summary>
+The quality image picker groups labels in the order used by the web renderer. It accepts PNG and WebP up to 1 MiB and 1024 × 512 pixels. The Media Tags server tab has a primary and thumbnail artwork preview using the rating, year and age classification. Scheduled maintenance banners use UTC, including overnight windows. Manual banners take precedence. Account restrictions require explicit opt-in and a dedicated key. The client includes source maps, authenticated plugin views and an avatar proxy restricted to Seerr avatar paths.
 
-JE draws your selected tags into returned Primary images without changing artwork files. An administrator enables **Enable Native Poster Tags (Experimental)**; you can opt out with **Show Tags in Native Clients (Experimental)** in **Media Tags** → **Layout**. Your app may need a library refresh or restart to show changes.
+## Build and test
 
-See [Native Poster Tags](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/tags/#native-poster-tags-experimental) for eligible clients and exclusions, [Tag Styles](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/tags/#tag-styles-and-css) for colors, [tag-cache settings](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/tags/#server-side-tag-cache) for exclusions and rebuilding, and [audio-language synchronization](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/tags/#audio-language-links) for Jellyfin tag links and existing items.
+On CachyOS install base-devel, python, rust and rust-wasm. Alternatively use rustup with the pinned toolchain. Node is optional for the client test.
 
-</details>
+```sh
+cargo test --locked --lib
+python3 tests/port.py | node
+bash build.sh
+```
 
-<sub>[Tags & badges →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/tags/) · [Enhanced settings →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-settings/)</sub>
+On systems with JavaScriptCore GTK 6, run `python3 -B tests/jsc.py` to check both legacy suites and the packaged client without Node.
 
-### 📄 Richer movie and show pages
+The build packages the vendored files offline with Python's standard library. Cargo needs its dependencies once. No C# runtime is required. The output is dist/ferrofin_enhanced.wasm. The web/ directory and earlier browser tests are legacy 0.2 material. The old profile API is retained for compatibility. The current client comes from upstream/ and port/.
 
-See ratings, streaming availability, reviews and extra details on movie and show pages. Open a title to see the features your administrator has enabled.
+## Install and check
 
-<p align="center"><img src="docs/images/readme/details.webp" alt="Movie page with ratings, release dates, file size, audio languages and external links" width="100%"></p>
+Use a test server first. Back up the installed module and server data before changing versions. Install only one copy of this plugin's GUID in the plugins directory. Stop or restart the server when no one is watching.
 
-<p align="center"><img src="docs/images/readme/elsewhere-reviews.webp" alt="Streaming availability and user reviews on a movie page" width="100%"></p>
+```sh
+cd ~/Projects/ferrofin-enhanced
+plugins=/mnt/data/arrstack/ferrofin/data/plugins
+sudo install -m 0644 dist/ferrofin_enhanced.wasm "$plugins/ferrofin_enhanced.wasm"
+sudo docker restart ferrofin
+sudo docker logs --since 2m ferrofin 2>&1 | grep -Ei 'enhanced|3da0fccd|wasm'
+```
 
-- **Ratings** from TMDB and Rotten Tomatoes, plus IMDb, Letterboxd, Metacritic, Trakt and more through [MDBList](https://mdblist.com). MDBList ratings can also be saved into Jellyfin itself, for clients that display those metadata fields
-- **Elsewhere:** see which streaming services carry the title in your selected region or another.
-- **Reviews:** TMDB reviews, and **reviews and star ratings written by people on your server**
-- **Awards:** see available wins and nominations from Wikidata for movies, shows and people.
-- **Extra details** such as release dates (cinema, digital and physical for movies, air dates for shows), file size, watch progress and audio languages
-- **Quick links** to Letterboxd, and (for admins) to the title in Sonarr, Radarr or Bazarr
+Look for version 0.8.0 and the registered web transform. Hard-refresh the browser. In the dashboard’s left menu, open Jellyfin Enhanced under Plugins. This is the main settings page for Ferrofin Enhanced. Verify Overview, Display and Media Tags. Change a reversible preference and reload. Check the user menu for Jellyfin Enhanced and confirm bookmark isolation with two accounts. The web transform requires the server-hosted index.html. A separate web frontend may bypass it.
 
-<p align="center"><img src="docs/images/readme/awards.webp" alt="Wikidata-backed awards example with available wins and nominations" width="75%"></p>
+### Optional API and private service access
 
-Streaming availability, TMDB reviews and release-date lookups need a TMDB API key. Extra MDBList ratings need an MDBList key.
+The local API adapter connects to http://127.0.0.1:8096 inside Ferrofin. It and private services such as Sonarr, Radarr and Seerr require the private HTTP grant. This allows the plugin to contact private network addresses. Review the plugin and service destinations before enabling it.
 
-<details>
-<summary>Detail-page settings and lookup details</summary>
+For the arrstack installation, [compose.enhanced.yaml](compose.enhanced.yaml) preserves the existing plugin ID and adds Ferrofin Enhanced. Check for any further IDs in the base file before applying it. Use this in place of the restart above when adding the grant. Recreating Ferrofin interrupts playback.
 
-For default aired season order, regular seasons fall back to series providers when needed. Specials without provider data are omitted. You can disable per-season providers in your personal Elsewhere search settings.
+```sh
+cd /mnt/data/arrstack
+override="$HOME/Projects/ferrofin-enhanced/compose.enhanced.yaml"
+sudo docker compose -f compose.ferrofin.yaml -f "$override" config --quiet
+sudo docker compose -f compose.ferrofin.yaml -f "$override" up -d --no-deps --force-recreate ferrofin
+```
 
-Awards need matching TMDB identifiers. Coverage depends on Wikidata claims; its public endpoint needs no API key.
+Keep both files on future Compose runs or append the UUID to the existing comma-separated FERROFIN_WASM_PRIVATE_HTTP_ALLOW in the base file. A plain restart cannot apply an environment change.
 
-Movie cinema, digital and physical dates prefer the configured region (initially US), then US, then another available region. Episode dates prefer Jellyfin's date before falling back to TMDB. Size and language information follow the selected media version.
+Create a dedicated server API key in Ferrofin. In Jellyfin Enhanced open Extras → Active Streams → Ferrofin API key and choose **Test and save**. Refresh, then test again with the field empty to verify persistence. The connection check reads Sessions. Verify each external service separately using its own credentials. Removing the saved key clears the plugin copy. Revoke it separately on the server.
 
-Administrator detail-page settings:
+To roll back, reinstall the previous WASM at the same filename and restart Ferrofin. Restore the server data backup if configuration also needs to be rolled back.
 
-| Setting | Default | What it does |
-|---|---|---|
-| **Per-season providers** | On | Looks up season providers for default aired season order; users can disable this in personal Elsewhere search settings. |
-| **Show Awards Banner** | Off | Displays available Wikidata awards. |
-| **Show Release/Air Date** | Off | Displays release and air-date lookups. |
+## Sources and licensing
 
-Administrator display defaults, overridable through personal preferences:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Show file sizes** | Off | Displays file-size information. |
-| **Show watch progress** | Off | Displays watch-progress information. |
-| **Show available audio languages on item detail page** | On | Displays audio languages. |
-
-</details>
-
-<details>
-<summary>MDBList display, bulk fetching and metadata synchronization</summary>
-
-Display lookups can populate the cache. For bulk setup, enable fetching and run **Fetch Ratings from MDBList**, then enable synchronization and run **Sync Ratings from MDBList to Jellyfin**. Sync reads the cache without MDBList lookups and skips missing entries; it does not require the Fetch switch. Display alone does not synchronize metadata. Lookups are subject to your account's quota.
-
-</details>
-
-<sub>[Elsewhere docs →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/elsewhere/elsewhere-features/) · [MDBList settings →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/other/other-settings/#mdblist-ratings)</sub>
-
-### ⏯️ A better player
-
-Save favorite moments, adjust subtitles and make playback more comfortable in Jellyfin’s web player.
-
-<p align="center"><img src="docs/images/readme/pause-screen.webp" alt="Custom pause screen with logo, plot, rating and progress" width="100%"></p>
-
-- A **pause screen** with the title, plot, rating and how far you are through it
-- **Bookmarks:** press <kbd>B</kbd> to save a moment. It appears as a marker on the timeline, and every bookmark is listed on its own page, where you can label, play, edit, delete and repair them.
-- **Automatic intro and outro skipping**, using the intro data Jellyfin already has (for example from [Intro Skipper](https://github.com/intro-skipper/intro-skipper) or [TheIntroDB](https://github.com/TheIntroDB/jellyfin-plugin))
-- **Auto-pause** when you switch browser tabs, **auto-resume** when you come back, and optional picture-in-picture
-- **Custom subtitles:** font, size, color, background, position and an outline or drop shadow, with a live preview
-- **Subtitle sync:** pick the line you just heard to sync the subtitles to it; the list of lines can also be searched and jumped through
-- **Press and hold the video for 2× speed** (mouse or touch)
-- **Ratings in the player** while the controls are showing, and optionally a brief age rating, content advisory and genre card when playback starts
-
-<p align="center"><b>Bookmarks on the timeline</b><br><img src="docs/images/readme/player-bookmarks.webp" alt="Player timeline with bookmark markers" width="100%"></p>
-
-<p align="center"><b>All your bookmarks in one place</b><br><img src="docs/images/readme/bookmarks.webp" alt="Bookmarks page listing saved moments with play, edit and delete buttons" width="100%"></p>
-
-<sub>[Playback docs →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-features/#playback-controls)</sub>
-
-<details>
-<summary>Playback settings and limits</summary>
-
-These personal playback settings start from the admin defaults and require Jellyfin's web player.
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Custom Pause Screen** | On | Shows the overlay while paused and idle, after **Delay before showing (seconds):**, initially 5 seconds. |
-| **Auto-pause** | On | Pauses when leaving the tab. |
-| **Auto-resume** | Off | Resumes on return. |
-| **Auto Picture-in-Picture** | Off | Attempts PiP when leaving the tab. |
-| **Automatically Skip Intro** | Off | Skips available Intro segments. |
-| **Automatically Skip Outro** | Off | Skips available Outro segments. |
-| **Long Press for 2x Speed (β)** | Off | Hold for 500 ms to play at 2×; release restores the previous speed. |
-
-Saved personal choices take precedence over the administrator defaults.
-
-Automatic skipping needs Intro/Outro Media Segment data. Automatic PiP depends on browser support and video state; JE closes only the PiP window it opened. Subtitle styling affects subtitle elements shown by the browser and cannot change subtitles burned into video.
-
-Administrator playback setting:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Show Age Rating When Playback Starts** | Off | Shows the age rating, available content advisories and genres for about five seconds when playback starts, once per item. |
-
-A player bookmark button also saves a moment without a keyboard. Bookmark management provides **Movies**, **Series** and **Others** groups and repair tools. See the [bookmark and playback guide](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-features/#playback-controls) before destructive cleanup. There is no bookmark export/import interface; use the [settings backup guidance](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/settings-overview/) for file backups.
-
-</details>
-
-### ⌨️ The Enhanced panel and shortcuts
-
-Choose your personal settings and shortcuts in the Enhanced panel. Press <kbd>?</kbd> while you’re not typing in an input or textarea, or choose **Enhanced Panel** in the drawer.
-
-<details>
-<summary>Other ways to open the panel</summary>
-
-Use **Jellyfin Enhanced** in Jellyfin 12's avatar menu or **Jellyfin Enhanced - User Settings** in user preferences. In mobile or TV web layouts, you can also use the player's tune button titled **Jellyfin Enhanced** when the player controls are available; desktop layouts hide it.
-
-</details>
-
-**Search settings…** filters the section list.
-
-1. Open **Shortcuts** and click a key.
-2. Press your new key combination. <kbd>Backspace</kbd> restores the current admin binding; <kbd>Delete</kbd> disables it.
-
-<details>
-<summary>Panel behavior and disabling shortcuts</summary>
-
-Desktop restores your last section. Phone layouts start at the section list with a back button. **About → Release Notes** loads the latest GitHub release, which can differ from your installed version.
-
-**Disable Keyboard Shortcuts** starts off. Enabling it disables ordinary JE shortcuts and hides their personal section. The separate `?` listener still opens the panel.
-
-</details>
-
-<p align="center"><img src="docs/images/readme/panel.webp" alt="Enhanced panel section navigator and settings tour; this recording shows an older plugin version" width="100%"></p>
-
-<details>
-<summary>⌨️ Default keyboard shortcuts</summary>
-
-| While browsing | | In the web player | |
-|---|---|---|---|
-| <kbd>/</kbd> | Search | <kbd>B</kbd> | Bookmark this moment |
-| <kbd>Shift</kbd>+<kbd>H</kbd> | Home | <kbd>O</kbd> | Skip intro or outro |
-| <kbd>D</kbd> | Dashboard | <kbd>S</kbd> / <kbd>C</kbd> | Subtitle menu / next subtitle track |
-| <kbd>Q</kbd> | Quick Connect | <kbd>V</kbd> | Next audio track |
-| <kbd>R</kbd> | Open something random | <kbd>+</kbd> / <kbd>-</kbd> / <kbd>R</kbd> | Faster / slower / normal speed |
-| <kbd>?</kbd> | Open the Enhanced panel | <kbd>A</kbd> | Change aspect ratio |
-| | | <kbd>I</kbd> | Playback info |
-| | | <kbd>P</kbd> | Episode preview (with the [InPlayerEpisodePreview](https://github.com/Namo2/InPlayerEpisodePreview) plugin) |
-| | | <kbd>,</kbd> / <kbd>.</kbd> | Back or forward one frame |
-| | | <kbd>Z</kbd> | Jump back to where you were |
-| | | <kbd>Shift</kbd>+<kbd>S</kbd> | Sync the subtitles to the line you just heard |
-| | | <kbd>0</kbd>–<kbd>9</kbd> | Jump to 0–90% of the video |
-
-</details>
-
-### 🙈 Keep your home screen tidy
-
-Hide titles on the surfaces you choose, or remove them from home rows while keeping your watch progress. Use **Hidden Content** to restore hidden entries.
-
-<p align="center"><b>Remove from Continue Watching</b><br><img src="docs/images/readme/remove-continue-watching.webp" alt="Removing a movie from the Continue Watching row via its menu" width="100%"></p>
-
-<p align="center"><b>Hide a title and manage your hidden list</b><br><img src="docs/images/readme/hide-content.webp" alt="Hiding a movie, then finding it on the Hidden Content page" width="100%"></p>
-
-- **Continue Watching only**, **Next Up only** and **Home sections only** hide titles from home rows while preserving progress.
-- Hide titles from the surfaces you choose. Choose the surfaces to filter in personal **Hidden Content** settings.
-- Your hidden list is saved on the server and follows you across devices on supported surfaces. Administrators can manage other users' lists when permitted. Hiding changes displayed results; it does not revoke library access.
-
-<details>
-<summary>Hidden Content settings and home-row behavior</summary>
-
-Personal **Hidden Content** defaults:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Filter Library** | On | Filters hidden titles from library views. |
-| **Filter Recommendations** | On | Filters hidden titles from recommendations. |
-| **Filter Calendar** | On | Filters hidden titles from the calendar. |
-| **Filter Search** | Off | Filters hidden titles from search when enabled. |
-
-Starting playback clears Continue Watching-only suppression; combined home suppression becomes Next Up-only. Restore Next Up suppression separately. The two hiding features share the hidden-content store.
-
-Administrator settings:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable "Remove from Continue Watching"** | Off | Enables home-row removal independently of Hidden Content. |
-| **Enable Hidden Content** | Off | Enables filtering of hidden titles. |
-| **Filter Search results** | Off | Sets the initial personal search-filter preference. |
-
-</details>
-
-<sub>[Hidden content docs →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-features/#content-management)</sub>
-
-### 📅 See what's coming
-
-The **Calendar** shows upcoming episodes and movies from Sonarr and Radarr, plus anime from Shoko. See what's available and filter by cinema, digital or physical release.
-
-Choose day, week, month or agenda view; your initial personal view is agenda. You can enable watchlist and watched/started indicators for matched events.
-
-<p align="center"><img src="docs/images/readme/calendar.webp" alt="Month calendar of upcoming episodes and movie releases" width="100%"></p>
-
-The combined **Requests** page shows Seerr requests and active downloads with progress bars.
-
-<details>
-<summary>Calendar details, Requests settings and permissions</summary>
-
-**Pending Approval**, **Processing**, **Coming Soon** and **Available** describe request states, separate from the download queue. Processing excludes coming-soon and orphaned requests.
-
-The Calendar supports several Sonarr and Radarr instances. Series indicators use the matched episode, rather than whole-show watch history.
-
-Linked users can view all requests if they are Jellyfin admins or have Seerr `ADMIN`, `MANAGE_REQUESTS` or `REQUEST_VIEW`. Approval and decline require a linked account plus Jellyfin admin status or Seerr `ADMIN`/`MANAGE_REQUESTS`. Downloads normally show non-admins only content they requested; turning off **Filter Downloads by User Requests** exposes the queue to all authenticated users.
-
-Administrator Requests settings:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Requests Page** | Off | Enables the combined page. |
-| **Show Downloads in Requests Page** | On | Includes Sonarr/Radarr download progress. |
-| **Filter Downloads by User Requests** | On | Restricts non-admin download and history visibility to requested content. |
-| **Show Seerr Issues Section** | Off | Includes issues, subject to Seerr permissions. |
-| **Show Download History Section** | On | Includes recent download history. |
-| **Restrict Download History to Admins** | Off | Adds an admin-only history restriction. |
-
-<sub>The Calendar needs Sonarr, Radarr or Shoko. Request and issue sections need Seerr; downloads and history need Sonarr or Radarr. Non-admin request filtering also needs a linked Seerr account. · [*arr docs →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/arr/arr-features/)</sub>
-
-</details>
-
-### 👥 Share it with your household
-
-See household activity and share reviews with the people on your server.
-
-<p align="center"><img src="docs/images/readme/activity.webp" alt="Activity page showing who is watching now and recent watch history" width="100%"></p>
-
-- **Activity:** see recent watched, favorite and review activity. Active streams appear when separately enabled and permitted for your account. History respects the viewer's libraries and parental access.
-- **Reviews and ratings:** users can review movies, shows, seasons and episodes when reviews are enabled. Click **Write a Review**, enter text, stars or both, then save. Text is limited to 2,000 characters after trimming whitespace at the ends. Ratings use 1–5 stars in half-star steps.
-- **Login picture:** when someone picks their name to sign in, their profile picture appears above the password box.
-
-<details>
-<summary>Activity and review settings and author visibility</summary>
-
-Administrator Activity and review settings:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Activity Feed** | Off | Enables the Activity page. |
-| **Show recently watched** | On | Includes watched activity once the feed is enabled. |
-| **Show recently favorited** | On | Includes favorite activity once the feed is enabled. |
-| **Show recently reviewed** | On | Includes review activity once the feed is enabled. |
-| **Show Active Streams section** | On | Includes streams in the enabled feed when **Active Streams Header Widget** is also enabled. Non-admin viewers also need **Show widget to non-admins** enabled or a place on **Trusted users**. |
-| **Enable User Written Reviews** | Off | Enables household reviews and star ratings. |
-| **Show average user rating on poster cards** | Off | Adds poster averages when the personal **Show Rating Tags** preference is also enabled. |
-| **Hide reviews from hidden users** | On | Filters hidden authors for other non-admin viewers; also applies to activity. |
-| **Hide reviews from disabled users** | On | Filters disabled authors for other non-admin viewers; also applies to activity. |
-| **Also save review star ratings as the user's Jellyfin rating** | Off | Saves movie/series review stars multiplied by two to Jellyfin's user rating, replacing any existing rating. |
-
-Administrators can see all reviews and existing authors can see their own. Deleted or unresolved authors are hidden from non-admins when either author filter is on; activity filtering also has administrator/self exceptions. Season and episode review ratings are not mirrored.
-
-</details>
-
-<p align="center"><img src="docs/images/readme/login-picture.webp" alt="Picking Riley on the sign-in screen shows Riley's profile picture above the password box" width="60%"></p>
-
-### 📡 See who's watching right now
-
-A live counter in the header shows how many streams are playing. Click it to see posters, progress, devices, codec and bitrate, and whether playback is direct or transcoded.
-
-Admins can send a message to everyone who’s connected. Non-admin responses omit remote addresses, and broadcasting requires administrator access.
-
-<details>
-<summary>Active Streams settings</summary>
-
-Administrator Active Streams settings:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Active Streams Header Widget** | Off | Adds the header counter and session panel. |
-| **Show widget to non-admins** | Off | Allows non-admin viewers to use the widget and see streams in Activity. |
-| **Trusted users** | None | Non-admin users who also get Active Streams without it being open to everyone, everyone's entries in the Activity Feed when it is limited to each user's own, and Download History when it is restricted to admins (`TrustedUsers`). |
-
-</details>
-
-[Active Streams, broadcasts and settings](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/other/other-features/).
-
-<p align="center"><img src="docs/images/readme/active-streams.webp" alt="Administrator Active Streams view with live sessions and connection details" width="80%"></p>
-
-### 🎲 Can't decide?
-
-The **Random** button (or <kbd>R</kbd>) picks something from your library. You can limit it to movies, shows or things you haven't watched yet, or have it pick from the playlist or collection you're looking at (or one you choose).
-
-<p align="center"><img src="docs/images/readme/random.webp" alt="Clicking the random button twice opens two random titles" width="100%"></p>
-
-### Catch Up
-
-Catch Up helps you work through unwatched movies and series with artwork. Swipe through titles or use buttons and arrow keys:
-
-- Right: mark watched. Multi-season series open a picker; single-season series are marked watched directly.
-- Left: dismiss in this browser.
-- Up: add to the watchlist.
-- Down: open details.
-
-<kbd>Backspace</kbd> rewinds. Selecting a later season selects earlier seasons too.
-
-<details>
-<summary>Catch Up settings and details</summary>
-
-Administrator Catch Up settings under **Pages**:
-
-| Setting | Default | What it does |
-|---|---|---|
-| **Enable Catch Up** | Off | Enables the Catch Up page. |
-| **Record Catch Up activity** | On | Logs the user, title, action and time to `catchup-log.jsonl` in the server’s plugin configuration folder when Catch Up is enabled. Administrators can read the log and per-user summary in Catch Up’s **Activity** panel. |
-| **Add Catch Up as a native Home tab** | Off | Adds a Home tab without a companion plugin. |
-| **Use Plugin Pages** | Off | Delivers the page through the Plugin Pages plugin. |
-| **Use Custom Tabs** | Off | Delivers the page through the Custom Tabs plugin. |
-| **Add the Custom Tabs entry for me** | Off | Creates the Custom Tabs entry when that delivery is enabled. |
-
-Native Home and Custom Tabs delivery are mutually exclusive in the admin UI. Adding to the watchlist sets Jellyfin’s Likes flag.
-
-Dismissals are per user in this browser and do not follow you across devices. Marking watched intentionally updates Jellyfin's watched state. See [Catch Up features](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-features/) and [page setup](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/pages-and-tabs/).
-
-</details>
-
-### 📱 On your phone
-
-JE's web features work when the official Android/iOS app or a phone browser loads your server's web interface. The header adapts to small screens; playback enhancements depend on the player and client support.
-
-Open personal settings without a keyboard through the drawer's **Enhanced Panel** or Jellyfin 12's avatar-menu **Jellyfin Enhanced**.
-
-<p align="center"><img src="docs/images/readme/mobile.webp" alt="Configured phone views with enhanced details and cast, streaming providers and reviews, and Spoiler Guard in Blur images mode" width="100%"></p>
-
-### 🛠️ Tools for the server admin
-
-Everything is configured from **Dashboard → Plugins → Jellyfin Enhanced**, with search, descriptions for every option and highlights of the new settings after each update.
-
-<p align="center"><img src="docs/images/readme/admin-settings.webp" alt="Jellyfin Enhanced settings page in the dashboard" width="100%"></p>
-
-- **Set defaults** for new personal settings. Saved user values take precedence. Integration and server-policy controls govern availability separately.
-- **Import Jellyfin users into Seerr**, and **audit** who is allowed to request what
-- **Sonarr, Radarr and Bazarr links**, plus \*arr and audio-language tags synchronized into Jellyfin's metadata
-- **Check which parts are working** with built-in connection tests
-- **Maintenance mode:** a banner on the login page with a live countdown, reminders when people start playing something, and optionally lock out everyone except admins while you work. It can also switch itself on every day for a set window, such as overnight while library scans run
-- **Your own branding:** upload a logo, login banners, favicon and app icon, and set your own loading screen
-- **Themes:** pick a color theme for [Jellyfish](https://github.com/n00bcodr/Jellyfish/) (or a random one each day), plus colored activity and plugin icons
-- **[Documented CSS hooks](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/advanced/css-customization/)** to restyle JE
-- **More than 30 locales** translated by the community; completeness varies and missing strings fall back to English
-
-<p align="center"><img src="docs/images/readme/maintenance-mode.webp" alt="Maintenance banner with a countdown on the Jellyfin login page" width="100%"></p>
-
-<details>
-<summary>Replacing personal settings and where choices are saved</summary>
-
-To change only the settings you just edited for everyone, use **Apply the above** in that card's banner. To replace everyone’s choices, save the admin changes first. Then use **Apply all plugin settings to every user** under **Overview → Quick Actions**. Personal settings are stored on the server; theme choices and Catch Up dismissals use browser storage.
-
-</details>
-
-<sub>[Admin & other features →](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/other/other-features/)</sub>
-
-<p align="center"><b><a href="https://n00bcodr.github.io/Jellyfin-Enhanced/latest/enhanced/enhanced-features/">📖 Read the full feature guide →</a></b></p>
-
-## 📱 Where it works
-
-| App | What you get |
-|---|---|
-| Jellyfin web UI | Full web integration when loading this server's web interface. |
-| Official Android and iOS apps | Web integration through their embedded web UI; player capabilities depend on the app and playback mode. |
-| Jellyfin Desktop | Injected features when it loads this server's web interface. Consult [desktop releases](https://github.com/jellyfin/jellyfin-desktop/releases) for that project's release information. |
-| TV and other native clients | Enabled server features: Spoiler Guard, hidden-content/home-row filtering, automatic Seerr requests, watchlist sync, metadata ratings, audio-language/*arr tag sync, experimental Native Poster Tags and maintenance restrictions. |
-
-Player enhancements require the Jellyfin web player. PiP and some controls depend on browser/client support; bundled web clients and external players can limit injected features. Configure server features from the web interface. Native clients may show server messages if they support them. See [compatibility and requirements](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/compatibility/).
-
-## 🧩 Works great with
-
-| Plugin or app | Why |
-|---|---|
-| [Seerr](https://github.com/seerr-team/seerr) | Powers requests, discovery, recommendations and watchlist sync. |
-| Sonarr / Radarr | Power the Calendar, the Requests page's download progress, and admin links. |
-| Bazarr / Shoko | Bazarr adds subtitle links for admins; Shoko adds anime to the Calendar. |
-| [Intro Skipper](https://github.com/intro-skipper/intro-skipper) / [TheIntroDB](https://github.com/TheIntroDB/jellyfin-plugin) | Either one supplies the intros and outros that auto-skip jumps over. |
-| [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages) / [Custom Tabs](https://github.com/IAmParadox27/jellyfin-plugin-custom-tabs) | Optional page navigation in the sidebar (mobile only in Jellyfin 12's Modern Layout) or as Home tabs; see [page placement](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/pages-and-tabs/#choose-a-placement). Both need [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation). JE’s native Home tabs work without them. |
-| [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) | Shows the Jellyfin watchlist that watchlist sync keeps up to date. |
-| [Jellyfish](https://github.com/n00bcodr/Jellyfish/) | A Jellyfin theme by the same author. The theme selector picks its colors. |
-
-<details>
-<summary>Setting up page navigation</summary>
-
-Under **Pages**, enable each page and its desired delivery; placement switches start off. Native Home and Custom Tabs delivery are mutually exclusive per page. Plugin Pages 3.0+ supports live registration; older versions need a restart after first enabling a page. See [JE pages & tabs](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/pages-and-tabs/).
-
-</details>
-
-## ❓ Common questions
-
-<details>
-<summary><b>Does it work on my TV?</b></summary>
-
-Server features work when enabled: Spoiler Guard, hidden-content and home-row filtering, automatic requests, watchlist synchronization, ratings and audio-language/*arr tags saved into Jellyfin, experimental Native Poster Tags and maintenance restrictions. Injected controls need a client loading this server's web interface, and player enhancements need its web player. Configure server features from the web interface; native clients' cached images may need refreshing. See the [compatibility guide](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/getting-started/compatibility/).
-
-</details>
-
-<details>
-<summary><b>Do I need Seerr, Sonarr or Radarr?</b></summary>
-
-No. Without them you still get tags, shortcuts, the pause screen, bookmarks, Spoiler Guard, reviews, the Activity page, hidden content, themes and much more. The request, calendar and download features need Seerr, Sonarr, Radarr or (for the Calendar) Shoko.
-
-</details>
-
-<details>
-<summary><b>Will it mess up my server or my watch history?</b></summary>
-
-Your media files remain unchanged. Continue Watching removal preserves progress, and you can restore hidden entries. Catch Up intentionally changes watched state; optional review-rating mirroring changes movie/series user ratings. Optional rating and tag synchronization writes Jellyfin metadata. To uninstall, remove the plugin under **Dashboard → Plugins** and restart; uninstalling does not reverse those intentional metadata changes.
-
-</details>
-
-<details>
-<summary><b>Does it send my data anywhere?</b></summary>
-
-The server talks to configured services such as Seerr, Sonarr, Radarr, Shoko, TMDB and MDBList. Awards query Wikidata. The server also fetches upstream icons, flags and theme CSS into JE's local CDN cache; serving them locally does not mean they were bundled. Posters for non-library titles can load from TMDB. The browser queries GitHub for release notes and newly available locales.
-
-Installation usage reporting is **off by default**. An admin must enable **Share Anonymous Usage Statistics** and save. **Preview** shows selected statistics, not the exact authenticated request: real reports also include installation credentials and build proof. Visiting the [Community Analytics dashboard](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/advanced/community-analytics/) separately makes browser requests to public Supabase views and Google Fonts, regardless of server reporting consent.
-
-Catch Up has a separate local log. With **Enable Catch Up** and **Record Catch Up activity** enabled, it records usernames/IDs, title names/IDs, actions, times, reported success and selected seasons. The log and summary are administrator-only through JE. The server keeps `catchup-log.jsonl` and one rotated `catchup-log.1.jsonl`, rotating at approximately 5 MiB per file. These records are not included in analytics reports. Turn off **Record Catch Up activity** and save to stop future recording. [Collection, controls and reporting details](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/advanced/community-analytics/).
-
-</details>
-
-<details>
-<summary><b>Is it free?</b></summary>
-
-Yes. It's open source under [GPL-3.0](LICENSE). If you'd like to say thanks, there's [Ko-fi](https://ko-fi.com/n00bcodr) and [Buy Me a Coffee](https://www.buymeacoffee.com/n00bcodr).
-
-</details>
-
-<details>
-<summary><b>Is it in my language?</b></summary>
-
-Community translations cover more than 30 locales; completeness varies and missing strings fall back to English. **Display Language** in personal **Language Settings** can override automatic selection; save and refresh after changing it. Missing yours? [Help translate on Weblate](https://hosted.weblate.org/engage/jellyfinenhanced/). No coding needed.
-
-</details>
-
-<details>
-<summary><b>Is this made by Jellyfin or Seerr?</b></summary>
-
-No. It's a community project by [n00bcodr](https://github.com/n00bcodr) and contributors. Please report problems **here**, not to Jellyfin or Seerr.
-
-</details>
-
-More answers are in the [full FAQ](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/faq-support/faq/).
-
-## 💬 Help, feedback and translations
-
-- **Stuck?** Read the [FAQ](https://n00bcodr.github.io/Jellyfin-Enhanced/latest/faq-support/faq/) or ask on [Discord](https://discord.gg/EYNFf7y4CG).
-- **Found a bug?** [Open an issue](https://github.com/n00bcodr/Jellyfin-Enhanced/issues).
-- **Have an idea?** [Start a discussion](https://github.com/n00bcodr/Jellyfin-Enhanced/discussions).
-- **Speak another language?** [Help translate on Weblate](https://hosted.weblate.org/engage/jellyfinenhanced/).
-- **Want to contribute code?** Start with [CONTRIBUTING.md](CONTRIBUTING.md).
-
-<p align="center">
-  <a href="https://hosted.weblate.org/engage/jellyfinenhanced/"><img src="https://hosted.weblate.org/widget/jellyfinenhanced/multi-auto.svg" alt="Translation status"></a>
-</p>
-
-<details>
-<summary><b>More from n00bcodr</b></summary>
-
-- [Jellyfish](https://github.com/n00bcodr/Jellyfish/): a custom Jellyfin theme
-- [Jellyfin Tweaks](https://github.com/n00bcodr/JellyfinTweaks): a plugin with extra tweaks
-- [Jellyfin JavaScript Injector](https://github.com/n00bcodr/Jellyfin-JavaScript-Injector): adds your own scripts to Jellyfin
-
-</details>
-
-## ⭐ Star history
-
-<a href="https://www.star-history.com/?repos=n00bcodr%2FJellyfin-Enhanced&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=n00bcodr/Jellyfin-Enhanced&type=date&theme=dark&legend=top-left&sealed_token=dHVltYjTopyABWuSHsm1qmc7Q72ljM73fNCmKNNTqhJRqfngH-60EOzWJlfunX3xrqZimaAQdy3reRT1DWP_qt8ruMBd0LwddO1DZnX5ns00uOrFW9z82w" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=n00bcodr/Jellyfin-Enhanced&type=date&legend=top-left&sealed_token=dHVltYjTopyABWuSHsm1qmc7Q72ljM73fNCmKNNTqhJRqfngH-60EOzWJlfunX3xrqZimaAQdy3reRT1DWP_qt8ruMBd0LwddO1DZnX5ns00uOrFW9z82w" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=n00bcodr/Jellyfin-Enhanced&type=date&legend=top-left&sealed_token=dHVltYjTopyABWuSHsm1qmc7Q72ljM73fNCmKNNTqhJRqfngH-60EOzWJlfunX3xrqZimaAQdy3reRT1DWP_qt8ruMBd0LwddO1DZnX5ns00uOrFW9z82w" />
- </picture>
-</a>
-
----
-
-<div align="center">
-
-**If Jellyfin Enhanced made your server better, please ⭐ star the repo. It helps other people find it.**
-
-<a href='https://ko-fi.com/G2G51TIZF0' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi1.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
-<a href='https://www.buymeacoffee.com/n00bcodr' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png' border='0' alt='Buy Me a Coffee' /></a>
-
-Licensed under [GPL-3.0](LICENSE) · Made with 💜 for Jellyfin and the community
-
-</div>
+GPL-3.0-only, see LICENSE. The server interface is from [Ferrofin v1.6.1](https://github.com/mangoleaf/ferrofin/blob/v1.6.1/crates/ferrofin-wasm/wit/ferrofin-plugin.wit). Build scaffolding derives from the [MIT plugin template](https://github.com/mangoleaf/ferrofin-plugin-template), see LICENSE-template. The original web files are under upstream/. Packaging adapts the original route prefix and GUID, uses a native settings bridge and replaces the original tag-data and item statistics requests. Generated defaults and field lists derive from PluginConfiguration.cs, JellyfinEnhancedController.cs and MediaTagsPortable.cs. The style catalog adapts TagStyles.cs and TagStylePalettes.cs. Service icons from [selfh.st/icons](https://github.com/selfhst/icons) are included unmodified under CC BY 4.0, see upstream/LICENSE-selfhst. Provider and region lists come from [Jellyfin Elsewhere](https://github.com/n00bcodr/Jellyfin-Elsewhere/tree/main/resources). Other included images and logos retain their respective owners' rights.

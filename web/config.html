@@ -1,0 +1,77 @@
+<div id="ferrofinEnhancedConfig" data-role="page" class="page type-interior pluginConfigurationPage">
+  <div data-role="content"><div class="content-primary" style="max-width:52rem">
+    <h1>Ferrofin Enhanced</h1>
+    <label>Edit <select id="fe-scope"><option value="me">My preferences</option><option value="defaults">Server defaults</option></select></label>
+    <p>Server defaults apply until an account first saves preferences or a bookmark. Existing profiles are preserved.</p>
+    <form novalidate>
+      <fieldset disabled style="border:0;padding:0;min-width:0"></fieldset>
+      <div style="position:sticky;bottom:0;padding:.6em;background:#19232e;color:white">
+        <span role="status" aria-live="polite">Loading…</span>
+        <button is="emby-button" class="raised button-submit" type="submit" disabled>Save settings</button>
+        <button is="emby-button" class="raised" type="button">Reset form</button>
+      </div>
+    </form>
+  </div></div>
+  <script type="text/javascript">
+  (function () {
+    /* SETTINGS */
+    const id='__GUID__', page=document.getElementById('ferrofinEnhancedConfig');
+    const scope=page.querySelector('#fe-scope'), form=page.querySelector('form');
+    const fields=form.querySelector('fieldset'), status=form.querySelector('[role="status"]');
+    const save=form.querySelector('[type="submit"]'), reset=form.querySelector('[type="button"]');
+    const prefs=preferences(fields,{});
+    let pending=false, owner, loaded=false, dirty=false;
+    async function request(settings) {
+      if(pending) return;
+      pending=fields.disabled=save.disabled=reset.disabled=scope.disabled=true;
+      status.textContent=settings?'Saving…':'Loading…';
+      const admin=scope.value==='defaults';
+      try {
+        const user=ApiClient.getCurrentUserId();
+        if(!user || (settings && user!==owner)) throw Error();
+        let values;
+        if(admin) {
+          const config=await ApiClient.getPluginConfiguration(id);
+          if(settings) {
+            if(user!==ApiClient.getCurrentUserId()) throw Error();
+            await ApiClient.updatePluginConfiguration(id,{...config,Defaults:settings});
+          }
+          values=settings || config.Defaults || {};
+        } else {
+          const data=await ApiClient.ajax({type:settings?'POST':'GET',url:ApiClient.getUrl('Plugins/'+id+'/web/profile'),
+            dataType:'json',...(settings?{contentType:'application/json',data:JSON.stringify({action:'settings',settings})}:{})});
+          values=data.settings;
+        }
+        if(!values || user!==ApiClient.getCurrentUserId()) throw Error();
+        owner=user;
+        prefs.fill(values);
+        loaded=true; dirty=false;
+        status.textContent=settings?(admin?'Defaults saved.':'Preferences saved.'):'';
+        if(settings) window.dispatchEvent(new Event('fe-settings-saved'));
+      } catch {
+        loaded=!!settings && owner===ApiClient.getCurrentUserId();
+        status.textContent='Unable to '+(settings?'save':'load')+'. Check your permissions and connection.';
+      } finally {
+        pending=scope.disabled=false;
+        fields.disabled=save.disabled=reset.disabled=!loaded;
+      }
+    }
+    fields.addEventListener('input',e=>{if(e.target.name) dirty=true;});
+    scope.onchange=()=>{
+      if(dirty && !confirm('Discard your unsaved changes?')) {
+        scope.value=scope.value==='me'?'defaults':'me'; return;
+      }
+      dirty=false;
+      request();
+    };
+    reset.onclick=()=>{prefs.fill({});dirty=true;status.textContent='Review and save to apply the reset.';};
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!loaded || pending) return;
+      try {request(prefs.read());} catch(error) {status.textContent=error.message;}
+    };
+    page.addEventListener('pageshow',()=>{if(!dirty || owner!==ApiClient.getCurrentUserId()) request();});
+    request();
+  })();
+  </script>
+</div>

@@ -720,8 +720,10 @@ fn refresh_mdb() -> Result<Value, u16> {
     let rows = data["Items"].as_array().ok_or(502u16)?;
     let mut next = start;
     let mut fetched = 0;
+    let mut errors = vec![];
     for row in rows {
-        if fetched >= budget {
+        // Failed requests may also consume the upstream quota.
+        if fetched + errors.len() as u64 >= budget {
             break;
         }
         next += 1;
@@ -737,10 +739,13 @@ fn refresh_mdb() -> Result<Value, u16> {
         else {
             continue;
         };
-        if mdb_cached(key, &format!("{ty}/{id}"), true)?.1 {
-            fetched += 1;
-            store_doc(cursor, &json!(next))?;
+        let route = format!("{ty}/{id}");
+        match mdb_cached(key, &route, true) {
+            Ok((_, false)) => continue,
+            Ok((_, true)) => fetched += 1,
+            Err(code) => errors.push(json!({"title":route,"status":code})),
         }
+        store_doc(cursor, &json!(next))?;
     }
     if rows.is_empty()
         || data["TotalRecordCount"]
@@ -752,7 +757,7 @@ fn refresh_mdb() -> Result<Value, u16> {
         next = 0;
     }
     store_doc(cursor, &json!(next))?;
-    Ok(json!({"fetched":fetched,"next":next}))
+    Ok(json!({"fetched":fetched,"next":next,"errors":errors}))
 }
 
 // Snapshot settings are independent of the native provider opt-in.

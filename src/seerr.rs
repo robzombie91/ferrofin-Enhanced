@@ -80,6 +80,34 @@ impl Seerr<'_> {
         }
         Err(413)
     }
+    // Only cache the numeric link for catalog browsing. Never reuse a
+    // permissions snapshot for management, account data or mutations.
+    fn browse_link(&self, user: &str) -> Result<Option<(u64, Option<u64>)>, u16> {
+        use std::hash::{Hash, Hasher};
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        (self.base, self.key, user).hash(&mut hash);
+        let digest = hash.finish();
+        let slot = format!("fe:seerr-link:{}", digest % 32);
+        let now = now_ms();
+        if let Ok(entry) = state_doc(&slot, Value::Null) {
+            if entry["digest"] == digest
+                && entry["user"] == user
+                && entry["expires"].as_u64().is_some_and(|t| t > now)
+            {
+                if let Some(id) = entry["id"].as_u64().filter(|id| *id > 0) {
+                    return Ok(Some((id, None)));
+                }
+            }
+        }
+        let link = self.linked(user)?;
+        if let Some((id, _)) = link {
+            let _ = store_doc(
+                &slot,
+                &json!({"digest":digest,"user":user,"id":id,"expires":now+15000}),
+            );
+        }
+        Ok(link)
+    }
     fn linked(&self, user: &str) -> Result<Option<(u64, Option<u64>)>, u16> {
         let list = self.complete_list(None, false)?;
         let mut matches = list["results"]
@@ -293,7 +321,16 @@ fn seerr_request(req: &PluginRequest, user: &str, route: &str) -> Result<Value, 
             Err(403)
         };
     }
-    let Some((uid, permissions)) = client.linked(user)? else {
+    let browse = req.method == "GET"
+        && !req.is_admin
+        && !req.path.starts_with("/arr/")
+        && (route == "search" || route.starts_with("discover/"));
+    let link = if browse {
+        client.browse_link(user)?
+    } else {
+        client.linked(user)?
+    };
+    let Some((uid, permissions)) = link else {
         return if status {
             Ok(json!({"active":true,"userFound":false,"reason":"unlinked"}))
         } else {

@@ -64,7 +64,12 @@ fn restore_policies() -> Result<(), u16> {
     for (uid, flags) in changes {
         let result = (|| {
             let uid = item_id(&uid)?;
-            let mut policy = read_policy(&uid, &key)?;
+            let mut policy = match read_policy(&uid, &key) {
+                // A missing account has no policy to restore. A missing write
+                // endpoint, however, must leave the journal intact.
+                Err(404) => return Ok(()),
+                result => result?,
+            };
             let mut changed = false;
             for field in ["IsDisabled", "EnableRemoteAccess"] {
                 if let Some(old) = flags[field].as_bool() {

@@ -292,7 +292,12 @@ fn refresh_metadata() -> Result<Value, u16> {
     let mut errors = vec![];
     let mut next = start;
     for row in rows.iter().take(10) {
-        let id = item_id(row["Id"].as_str().ok_or(502u16)?)?;
+        next += 1;
+        let Ok(id) = item_id(row["Id"].as_str().unwrap_or_default()) else {
+            errors.push(format!("offset {}", next - 1));
+            store_doc(cursor, &json!(next))?;
+            continue;
+        };
         let ids: Vec<_> = row["ProviderIds"]
             .as_object()
             .into_iter()
@@ -309,15 +314,17 @@ fn refresh_metadata() -> Result<Value, u16> {
             .collect::<std::collections::BTreeSet<_>>();
         let missing = offer.tags.keys().any(|k| !tags.contains(k))
             || offer.rating.is_some() && row["CommunityRating"].is_null();
-        if offer.failed {
-            errors.push(id.clone());
-        }
+        let mut failed = offer.failed;
         if missing {
             let path=format!("Items/{id}/Refresh?metadataRefreshMode=Default&imageRefreshMode=None&replaceAllMetadata=false&replaceAllImages=false&regenerateTrickplay=false");
-            local_call("POST", &path, &key, None)?;
-            queued += 1;
+            match local_call("POST", &path, &key, None) {
+                Ok(_) => queued += 1,
+                Err(_) => failed = true,
+            }
         }
-        next += 1;
+        if failed {
+            errors.push(id);
+        }
         store_doc(cursor, &json!(next))?;
     }
     if rows.is_empty()

@@ -1,12 +1,12 @@
 # Ferrofin Enhanced handoff · 2026-12-24
 
-**Local build is 0.8.0 preview.** See `artifacts/0.8.0/SHA256SUMS` for its checksum. This build has not been installed or live tested. The installed file matched the 0.7.0 preview checksum at build time. The server was unreachable from the build environment.
+**Catalog version is 0.8.1 preview.** See [audit fixes and live checklist](BATCH-0.8.1.md) and [checksums](artifacts/0.8.1/SHA256SUMS). Live testing is pending. The catalog retains 0.8.0. Server logs confirmed the earlier 0.8.0 startup and registration of twelve tasks.
 
 ## Waiting on Ferrofin
 
 The 0.8.0 preview is the checkpoint on `main` from the `ferrofin-0.3.3` branch. Pause work on viewer-specific spoiler filtering, native artwork overlays and selective metadata updates until Ferrofin exposes the required hooks. Recheck the [host requirements](FERROFIN-BLOCKERS.md) against the next available API before resuming. No upstream delivery date is confirmed.
 
-Live testing can proceed independently. Follow the [0.8.0 checklist](BATCH-0.8.0.md) on a test server first.
+Live testing can proceed independently. Follow the [0.8.1 checklist](BATCH-0.8.1.md) and [0.8.0 checklist](BATCH-0.8.0.md) on a test server first.
 
 The upstream client is pinned in `upstream/`. Make client adaptations in `port/` and `port/assets.py`, backend changes in `src/`. The old `web/` client is legacy.
 
@@ -49,7 +49,7 @@ cargo clippy --locked --offline --target wasm32-wasip2 -- -D warnings
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-116 Rust tests passed. JavaScriptCore passed the browser, dashboard and packed-client suites. Build with `bash build.sh` after code changes. Refresh the checksum after rebuilding.
+126 Rust tests passed. JavaScriptCore passed the browser, dashboard and packed-client suites. Build with `bash build.sh` after code changes. Refresh the checksum after rebuilding.
 
 **User-reported live results** include visible schedule, activity and TMDB features, TMDB reviews on some titles, AniList labels after a library scan and three reviews from a direct lookup of AniList 528. Automatic matching for that film after the mapping change remains unverified. These observations do not establish complete provider or permission behavior.
 

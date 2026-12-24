@@ -36,6 +36,7 @@ fn local_call(method: &str, path: &str, key: &str, body: Option<Value>) -> Resul
     match result.status {
         200..=299 => Ok(result.body),
         401 | 403 => Err(403),
+        404 => Err(404),
         _ => Err(502),
     }
 }

@@ -102,9 +102,12 @@ fn guard_run(skip: bool, write: bool) -> Result<Value, u16> {
     ];
     let mut per = vec![];
     let (mut failed, mut watched, mut started, mut existing) = (0, 0, 0, 0);
-    for account in local_list("Users", &saved_key()?)? {
-        let raw = account["Id"].as_str().ok_or(502u16)?;
-        let uid = item_id(raw)?;
+    'accounts: for account in local_list("Users", &saved_key()?)? {
+        let raw = account["Id"].as_str().unwrap_or_default();
+        let Ok(uid) = item_id(raw) else {
+            failed += 1;
+            continue;
+        };
         if account["Policy"]["IsDisabled"] == true {
             continue;
         }
@@ -122,8 +125,16 @@ fn guard_run(skip: bool, write: bool) -> Result<Value, u16> {
             } else {
                 format!("&ParentId={parent}")
             };
-            for row in viewer_items(&uid, &format!("IncludeItemTypes=Movie,Series{filter}"))? {
-                let id = item_id(row["Id"].as_str().ok_or(502u16)?)?;
+            let Ok(batch) = viewer_items(&uid, &format!("IncludeItemTypes=Movie,Series{filter}"))
+            else {
+                failed += 1;
+                continue 'accounts;
+            };
+            for row in batch {
+                let Ok(id) = item_id(row["Id"].as_str().unwrap_or_default()) else {
+                    failed += 1;
+                    continue 'accounts;
+                };
                 rows.insert(id, row);
             }
         }
@@ -145,7 +156,8 @@ fn guard_run(skip: bool, write: bool) -> Result<Value, u16> {
             }
             let ud = &row["UserData"];
             if !ud["Played"].is_boolean() {
-                return Err(502);
+                failed += 1;
+                continue 'accounts;
             }
             if ud["Played"] == true {
                 watched += 1;

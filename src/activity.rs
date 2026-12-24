@@ -63,29 +63,36 @@ fn refresh_activity() -> Result<Value, u16> {
     }
     let key = saved_key()?;
     let mut updated = 0;
+    let mut failed = 0;
     for user in local_list("Users", &key)? {
         if user["Policy"]["IsDisabled"] != false {
             continue;
         }
-        let id = item_id(user["Id"].as_str().ok_or(502u16)?)?;
-        let state = format!("fe:played:{id}");
-        let mut log = state_doc(&state, json!([]))?;
-        let before = log.clone();
-        for row in activity_rows(
-            &id,
-            &key,
-            "IncludeItemTypes=Movie,Episode,Video&SortBy=DatePlayed&SortOrder=Descending",
-            100,
-        )? {
-            let item = item_id(row["Id"].as_str().ok_or(502u16)?)?;
-            record_activity(&mut log, &row, &item)?;
-        }
-        if before != log {
-            store_doc(&state, &log)?;
-            updated += 1;
+        let result = (|| -> Result<(), u16> {
+            let id = item_id(user["Id"].as_str().ok_or(502u16)?)?;
+            let state = format!("fe:played:{id}");
+            let mut log = state_doc(&state, json!([]))?;
+            let before = log.clone();
+            for row in activity_rows(
+                &id,
+                &key,
+                "IncludeItemTypes=Movie,Episode,Video&SortBy=DatePlayed&SortOrder=Descending",
+                100,
+            )? {
+                let item = item_id(row["Id"].as_str().ok_or(502u16)?)?;
+                record_activity(&mut log, &row, &item)?;
+            }
+            if before != log {
+                store_doc(&state, &log)?;
+                updated += 1;
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            failed += 1;
         }
     }
-    Ok(json!({"updated":updated}))
+    Ok(json!({"updated":updated,"usersFailed":failed}))
 }
 
 fn activity_progress(row: &Value) -> (bool, f64) {
@@ -221,7 +228,7 @@ fn activity_feed(req: &PluginRequest, user: &str) -> Result<Value, u16> {
         });
     }
     if cfg["ActivityFeedShowReviewed"] == true && (req.is_admin || cfg["ShowUserReviews"] == true) {
-        let reviews = state_doc("fe:reviews", json!({}))?;
+        let reviews = all_reviews()?;
         if reviews.as_object().is_some_and(|m| !m.is_empty()) {
             let mut seen = std::collections::BTreeSet::new();
             for row in viewer_items(&viewer, "IncludeItemTypes=Movie,Series")? {

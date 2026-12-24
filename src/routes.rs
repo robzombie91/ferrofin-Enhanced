@@ -5,6 +5,19 @@ fn binary(mime: &str, body: Vec<u8>) -> PluginResponse {
     reply.headers[0].1 = mime.into();
     reply
 }
+fn static_asset(req: &PluginRequest, mime: &str, body: Vec<u8>) -> PluginResponse {
+    let mut reply = binary(mime, body);
+    let policy = if services::param(&req.query, "v").as_deref() == Some(env!("CARGO_PKG_VERSION")) {
+        "private, max-age=31536000, immutable"
+    } else {
+        "private, max-age=3600"
+    };
+    reply
+        .headers
+        .retain(|(name, _)| !name.eq_ignore_ascii_case("cache-control"));
+    reply.headers.push(("cache-control".into(), policy.into()));
+    reply
+}
 fn json_response(value: Value) -> PluginResponse {
     response(200, serde_json::to_vec(&value).unwrap())
 }
@@ -101,7 +114,7 @@ fn read_document(user: &str, file: &str, admin: bool) -> Result<Value, u16> {
         if stored.is_some() && (data["Settings"] != settings || seen < rev) {
             data["Settings"] = settings.clone();
             data["__feRevision"] = json!(rev);
-            let _ = host::set_state(&key, Some(&serde_json::to_vec(&data).unwrap()));
+            let _ = store_doc(&key, &data);
         }
         if stored.is_none() {
             data["Settings"] = settings;
@@ -129,7 +142,7 @@ fn read_document(user: &str, file: &str, admin: bool) -> Result<Value, u16> {
         if stored.is_none() || seen < rev {
             data["__feRevision"] = json!(rev);
             // Retry on the next read if storage is full.
-            let _ = host::set_state(&key, Some(&serde_json::to_vec(&data).unwrap()));
+            let _ = store_doc(&key, &data);
         }
         data.as_object_mut().ok_or(500u16)?.remove("__feRevision");
         data["IsAdmin"] = json!(admin);
@@ -168,6 +181,13 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
             }) {
                 return error(415);
             }
+            if req
+                .body
+                .as_ref()
+                .is_some_and(|b| b.len() > PERSONAL_DOCUMENT_LIMIT)
+            {
+                return error(413);
+            }
             let Some(mut data) = compat::sanitize(file, req.body.as_deref().unwrap_or_default())
             else {
                 return error(400);
@@ -188,9 +208,8 @@ fn user_document(req: &PluginRequest, user: &str, rest: &str) -> PluginResponse 
                     .and_then(|v| v["__feRevision"].as_u64())
                     .unwrap_or(initial));
             }
-            let bytes = serde_json::to_vec(&data).unwrap();
-            if host::set_state(&format!("je:{user}:{file}"), Some(&bytes)).is_err() {
-                return error(507);
+            if let Err(code) = store_doc(&format!("je:{user}:{file}"), &data) {
+                return error(code);
             }
             json_response(json!({"success":true}))
         }
@@ -224,7 +243,7 @@ fn handle(req: &PluginRequest) -> PluginResponse {
     let version = env!("CARGO_PKG_VERSION");
     if req.method == "GET" {
         if let Some((mime, data)) = resources::asset(path) {
-            return binary(mime, data.to_vec());
+            return static_asset(req, mime, data.to_vec());
         }
         match path {
             "/cache-key" | "/version" => return binary("text/plain", version.as_bytes().to_vec()),
@@ -233,8 +252,10 @@ fn handle(req: &PluginRequest) -> PluginResponse {
                     .map_or_else(|| error(400), |bytes| response(200, bytes))
             }
             "/bundle.js" => {
-                return resources::bundle(&req.query)
-                    .map_or_else(|| error(400), |body| binary("application/javascript", body))
+                return resources::bundle(&req.query).map_or_else(
+                    || error(400),
+                    |body| static_asset(req, "application/javascript", body),
+                )
             }
             "/public-config" => {
                 return json_response(viewer_config(req, &compat::config(&host::get_config())))
@@ -468,10 +489,10 @@ fn portable_request(req: &PluginRequest, user: &str, file: &str) -> PluginRespon
                 .collect::<Vec<_>>());
         }
     }
-    if req.method != "GET"
-        && host::set_state(&key, Some(&serde_json::to_vec(&data).unwrap())).is_err()
-    {
-        return error(507);
+    if req.method != "GET" {
+        if let Err(code) = store_doc(&key, &data) {
+            return error(code);
+        }
     }
     json_response(result)
 }

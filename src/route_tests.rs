@@ -79,6 +79,23 @@ mod host {
                 body: serde_json::to_vec(&data).unwrap(),
             })
         };
+        if r.url.contains("/api/v3/history?") {
+            let page: usize = services::param(r.url.split_once('?').unwrap().1, "page")
+                .unwrap()
+                .parse()
+                .unwrap();
+            let mut calls = state_doc("test:pages-read", json!([])).unwrap();
+            calls.as_array_mut().unwrap().push(json!(page));
+            store_doc("test:pages-read", &calls).unwrap();
+            let base = (page - 1) * 200;
+            let rows: Vec<_> = (base..(base + 200).min(15005))
+                .map(|i| json!({"id":i,"date":format!("{:06}",15005-i)}))
+                .collect();
+            return ok(json!({"page":page,"records":rows,"totalRecords":15005}));
+        }
+        if r.url == "https://api.mdblist.com/tmdb/movie/43?apikey=test" {
+            return Err(());
+        }
         if r.url.starts_with("https://query.wikidata.org/sparql?") {
             assert!(r.url.contains("P4947"));
             return ok(
@@ -242,6 +259,21 @@ mod host {
                     "MediaBrowser Token=\"local-private-key\"".into()
                 )
             );
+            if path == "Users/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                || path.starts_with("Items/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/Refresh?")
+            {
+                return Ok(Reply {
+                    status: state_doc("test:status", json!(404))
+                        .unwrap()
+                        .as_u64()
+                        .unwrap() as u16,
+                    body: vec![],
+                    headers: vec![],
+                });
+            }
+            if path.starts_with("Items?Recursive=true&IncludeItemTypes=Movie,Series&Fields=ProviderIds&SortBy=SortName") && get_state("test:mdb-page").is_some() {
+                return ok(state_doc("test:mdb-page",Value::Null).unwrap());
+            }
             return match path {
                 s if s.starts_with("Items?Recursive=true&IncludeItemTypes=Movie,Series&Fields=Tags,ProviderIds,CommunityRating&")=>ok(state_doc("test:metadata",Value::Null).unwrap()),
                 s if s.starts_with(&format!("Items/{ACCOUNT}/Refresh?"))=>{
@@ -350,6 +382,12 @@ mod host {
             if get_state("test:watched").is_some() {
                 let row = state_doc("test:watched", Value::Null).unwrap();
                 if path == "request?take=500&skip=0&sort=added&filter=all" {
+                    if get_state("test:stale").is_some() {
+                        let mut stale = row.clone();
+                        stale["requestedBy"]["id"] = json!(41);
+                        stale["id"] = json!(8);
+                        return ok(json!({"pageInfo":{"results":2},"results":[stale,row]}));
+                    }
                     return ok(json!({"pageInfo":{"results":1},"results":[row]}));
                 }
                 if path == "request/9" {
@@ -2987,4 +3025,204 @@ fn preset_batches_report_invalid_fields_before_committing() {
         parse(handle(&user(path)))["mine"][0]["settings"],
         json!({"GenreTagsEnabled":true})
     );
+}
+
+const DELETED: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+#[test]
+fn missing_account_clears_journal_but_outage_does_not() {
+    feed_fixture();
+    store_doc(
+        "test:policy",
+        &json!({"IsAdministrator":false,"IsDisabled":false}),
+    )
+    .unwrap();
+    store_doc(
+        POLICY_LOG,
+        &json!({"changes":{(DELETED):{"IsDisabled":false},(ACCOUNT):{"IsDisabled":false}}}),
+    )
+    .unwrap();
+    store_doc("test:status", &json!(500)).unwrap();
+    assert_eq!(restore_policies(), Err(502));
+    assert_eq!(
+        state_doc(POLICY_LOG, Value::Null).unwrap()["changes"],
+        json!({(DELETED):{"IsDisabled":false}})
+    );
+    store_doc("test:status", &json!(404)).unwrap();
+    restore_policies().unwrap();
+    assert!(host::get_state(POLICY_LOG).is_none());
+    let mut req = admin(user("/api-key"));
+    req.method = "DELETE".into();
+    assert!(api_credentials(&req).is_ok());
+}
+
+#[test]
+fn personal_writes_limit_both_document_and_account() {
+    let write = |name: &str, n| {
+        handle(&post(
+            &format!("/user-settings/abcd/{name}.json"),
+            json!({"value":"x".repeat(n),"Bookmarks":{}}),
+        ))
+        .status
+    };
+    assert_eq!(write("settings", 1_000_000), 413);
+    for name in ["settings", "shortcuts", "elsewhere", "bookmark"] {
+        assert_eq!(write(name, 250_000), 200);
+    }
+    assert_eq!(write("ddd-triggers", 60_000), 413);
+    assert_eq!(
+        store_doc("je:ab-cd:media-tags/presets", &json!("a".repeat(60000))),
+        Err(413)
+    );
+    assert_eq!(
+        store_doc("je:other:media-tags/presets", &json!("a".repeat(60000))),
+        Ok(())
+    );
+    assert_eq!(write("elsewhere", 500), 200);
+    assert_eq!(write("ddd-triggers", 60_000), 200);
+}
+
+#[test]
+fn history_jumps_to_page_and_merges_sources_without_fetching_the_archive() {
+    let mut cfg = json!({"SonarrInstances":[],"RadarrInstances":[],"RadarrUrl":"http://radarr:7878","RadarrApiKey":"test"});
+    let page = arr_rows(&cfg, "history", "take=20").unwrap();
+    assert_eq!(page["totalPages"], 751);
+    assert_eq!(page["items"][19]["id"], "19");
+    let page = arr_rows(&cfg, "history", "skip=10195&take=20").unwrap();
+    assert_eq!(page["items"][19]["id"], "10214");
+    assert_eq!(
+        state_doc("test:pages-read", Value::Null).unwrap(),
+        json!([1, 51, 52])
+    );
+    cfg["SonarrUrl"] = json!("http://sonarr:8989");
+    cfg["SonarrApiKey"] = json!("test");
+    let page = arr_rows(&cfg, "history", "skip=20&take=20").unwrap();
+    assert_eq!(page["totalPages"], 1501);
+    assert_eq!(page["items"][0]["id"], "10");
+    assert_eq!(page["items"][19]["id"], "19");
+    assert_eq!(
+        state_doc("test:pages-read", Value::Null).unwrap(),
+        json!([1, 51, 52, 1, 1])
+    );
+}
+
+#[test]
+fn title_failures_do_not_pin_the_refresh_cursors() {
+    feed_fixture();
+    configure(
+        json!({"MdblistApiKey":"test","MdblistRatingsEnabled":true,"MdblistRatingsFetchEnabled":true,"FerrofinMetadataEnabled":true,"FerrofinCommunityRating":true,"MdblistCommunityRatingFallbackSource":"imdb"}),
+    );
+    store_doc("test:quota", &json!(402)).unwrap();
+    store_doc("test:mdb-page",&json!({"Items":[{"Type":"Movie","ProviderIds":{"Tmdb":"43"}},{"Type":"Movie","ProviderIds":{"Tmdb":"42"}}],"TotalRecordCount":3})).unwrap();
+    let result = refresh_mdb().unwrap();
+    assert_eq!(result["fetched"], 1);
+    assert_eq!(result["errors"][0]["title"], "movie/43");
+    assert_eq!(state_doc("fe:mdb-cursor", Value::Null).unwrap(), 2);
+    store_doc("test:metadata",&json!({"Items":[{},{"Id":DELETED,"Type":"Movie","ProviderIds":{"Tmdb":"42"}},{"Id":ACCOUNT,"Type":"Movie","ProviderIds":{"Tmdb":"42"}}],"TotalRecordCount":4})).unwrap();
+    let report = refresh_metadata().unwrap();
+    assert_eq!(report["queued"], 1);
+    assert_eq!(report["errors"], json!(["offset 0", DELETED]));
+    assert_eq!(state_doc("fe:metadata-offset", Value::Null).unwrap(), 3);
+}
+
+#[test]
+fn watched_cleanup_skips_stale_link_before_valid_request() {
+    feed_fixture();
+    configure(
+        json!({"JellyseerrEnabled":true,"JellyseerrUrls":"http://seerr:5055","JellyseerrApiKey":"seerr-secret","FerrofinRemoveWatchedRequests":true}),
+    );
+    for name in ["test:stale", "test:pages"] {
+        store_doc(name, &json!(true)).unwrap();
+    }
+    store_doc("test:watched",&json!({"type":"movie","media":{"mediaType":"movie","tmdbId":42,"status":5},"status":2,"id":9,"requestedBy":{"id":42},"is4k":false})).unwrap();
+    store_doc(
+        "test:library",
+        &json!({"Items":[{"Type":"Movie","ProviderIds":{"Tmdb":"42"},"UserData":{"Played":true}}]}),
+    )
+    .unwrap();
+    let result = remove_watched_requests().unwrap();
+    assert_eq!(result["removed"], 1);
+    assert_eq!(result["errors"][0]["request"], 8);
+}
+
+#[test]
+fn only_static_assets_receive_browser_cache_lifetimes() {
+    let mut req = request("/script");
+    req.query = format!("v={}", env!("CARGO_PKG_VERSION"));
+    let cached = |r: &PluginRequest| {
+        handle(r)
+            .headers
+            .iter()
+            .any(|(k, v)| k == "cache-control" && v.contains("immutable"))
+    };
+    assert!(cached(&req));
+    req.path = "/bundle.js".into();
+    assert!(cached(&req));
+    req.path = "/public-config".into();
+    assert!(!cached(&req));
+}
+
+#[test]
+fn new_reviews_can_be_written_alongside_a_full_legacy_document() {
+    feed_fixture();
+    let key = "movie:24";
+    let old = json!({key:{(DELETED):{"content":"x".repeat(512*1024-100)}}});
+    store_doc(LEGACY_REVIEWS, &old).unwrap();
+    let path = "/reviews/movie/24";
+    parse(handle(&as_account(post(
+        path,
+        json!({"content":"hello","rating":4}),
+    ))));
+    let all = all_reviews().unwrap();
+    assert_eq!(all[key][ACCOUNT]["content"], "hello");
+    assert!(all[key][DELETED]["content"].is_string());
+    assert_eq!(state_doc(LEGACY_REVIEWS, Value::Null).unwrap(), old);
+    let mut del = as_account(user(path));
+    del.method = "DELETE".into();
+    parse(handle(&del));
+    assert!(all_reviews().unwrap()[key][ACCOUNT].is_null());
+}
+
+#[test]
+fn browse_cache_does_not_authorize_writes_or_cross_accounts() {
+    let client = Seerr {
+        base: "http://seerr:5055",
+        key: "seerr-secret",
+    };
+    assert_eq!(client.browse_link(ACCOUNT).unwrap().unwrap().0, 42);
+    store_doc("test:unlinked", &json!(true)).unwrap();
+    assert!(client.linked(ACCOUNT).unwrap().is_none());
+    assert!(client.browse_link(DELETED).unwrap().is_none());
+    assert_eq!(client.browse_link(ACCOUNT).unwrap(), Some((42, None)));
+}
+
+#[test]
+fn bad_actor_does_not_stop_history_or_guard() {
+    feed_fixture();
+    configure(
+        json!({"ActivityFeedEnabled":true,"ActivityFeedPlaybackHistory":true,"ActivityFeedShowWatched":true,"SpoilerBlurEnabled":true}),
+    );
+    store_doc("test:actors",&json!([{"Id":"broken","Policy":{"IsDisabled":false}},{"Id":ACCOUNT,"Policy":{"IsDisabled":false,"IsAdministrator":true}}])).unwrap();
+    let activity = refresh_activity().unwrap();
+    assert_eq!(activity["usersFailed"], 1);
+    assert_eq!(activity["updated"], 1);
+    let report = guard_run(false, false).unwrap();
+    assert_eq!(report["UsersFailed"], 1);
+    assert_eq!(report["UsersAffected"], 1);
+}
+
+#[test]
+fn failed_mdb_lookup_spends_the_last_available_call() {
+    feed_fixture();
+    configure(
+        json!({"MdblistApiKey":"test","MdblistRatingsEnabled":true,"MdblistRatingsFetchEnabled":true}),
+    );
+    store_doc("test:quota", &json!(401)).unwrap();
+    store_doc("test:mdb-page",&json!({"Items":[{"Type":"Movie","ProviderIds":{"Tmdb":"43"}},{"Type":"Movie","ProviderIds":{"Tmdb":"42"}}],"TotalRecordCount":2})).unwrap();
+    let result = refresh_mdb().unwrap();
+    assert_eq!(result["next"], 1);
+    assert_eq!(result["fetched"], 0);
+    assert_eq!(result["errors"].as_array().unwrap().len(), 1);
+    host::set_state("test:mdb-page", None).unwrap();
+    assert_eq!(refresh_mdb().unwrap()["fetched"], 1);
 }

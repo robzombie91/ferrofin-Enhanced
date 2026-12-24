@@ -160,20 +160,41 @@ fn review_id(kind: &str, id: &str) -> Result<String, u16> {
     }
     Ok(format!("{kind}:{id}"))
 }
+const LEGACY_REVIEWS: &str = "fe:reviews";
+const REVIEW_BUCKETS: usize = 8;
+
+fn review_bucket(owner: &str) -> String {
+    // The authenticated owner has already been normalized by item_id.
+    let n = u8::from_str_radix(&owner[30..], 16).unwrap();
+    format!("fe:reviews:{}", usize::from(n) % REVIEW_BUCKETS)
+}
+
+fn all_reviews() -> Result<Value, u16> {
+    let mut doc = state_doc(LEGACY_REVIEWS, json!({}))?;
+    for index in 0..REVIEW_BUCKETS {
+        let bucket = state_doc(&format!("fe:reviews:{index}"), json!({}))?;
+        for (title, reviews) in bucket.as_object().ok_or(500u16)? {
+            for (owner, review) in reviews.as_object().ok_or(500u16)? {
+                doc[title][owner] = review.clone();
+            }
+        }
+    }
+    Ok(doc)
+}
+
 fn reviews(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
-    const KEY: &str = "fe:reviews";
     let cfg = compat::config(&host::get_config());
     if !req.is_admin && cfg["ShowUserReviews"] != true {
         return Err(403);
     }
     let viewer = item_id(user)?;
-    let mut doc = state_doc(KEY, json!({}))?;
     let admin_path = path.starts_with("admin/");
     if admin_path && !req.is_admin {
         return Err(403);
     }
     let parts = path.split('/').collect::<Vec<_>>();
     if req.method == "GET" {
+        let doc = all_reviews()?;
         let authors = if doc.as_object().is_some_and(|m| m.is_empty()) {
             vec![]
         } else {
@@ -271,6 +292,16 @@ fn reviews(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
         _ => return Err(404),
     };
     let key = review_id(kind, id)?;
+    // Keep existing reviews in place. Updates and deletions always touch
+    // just one document, even when upgrading a full legacy store.
+    let legacy = state_doc(LEGACY_REVIEWS, json!({}))?;
+    let bucket_key = review_bucket(&owner);
+    let bucket = state_doc(&bucket_key, json!({}))?;
+    let (storage, mut doc, other) = if legacy[&key].get(&owner).is_some() {
+        (LEGACY_REVIEWS, legacy, bucket)
+    } else {
+        (bucket_key.as_str(), bucket, legacy)
+    };
     match req.method.as_str() {
         "POST" => {
             let body = request_json(req, 16384)?;
@@ -286,8 +317,24 @@ fn reviews(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
                 return Err(400);
             }
             let now = iso_date(now_ms());
+            let previous = serde_json::to_vec(&doc[&key][&owner]).unwrap().len();
             let created = doc[&key][&owner]["createdAt"].as_str().unwrap_or(&now);
             doc[&key][&owner] = json!({"userId":owner,"mediaType":kind,"tmdbId":id,"rating":rating,"content":content,"createdAt":created,"updatedAt":now});
+            if serde_json::to_vec(&doc[&key][&owner]).unwrap().len() > previous {
+                let mut bytes = 0;
+                for source in [&doc, &other] {
+                    for (title, entries) in source.as_object().ok_or(500u16)? {
+                        if let Some(review) = entries.get(&owner) {
+                            bytes += title.len()
+                                + owner.len()
+                                + serde_json::to_vec(review).unwrap().len();
+                        }
+                    }
+                }
+                if bytes > 128 * 1024 {
+                    return Err(413);
+                }
+            }
         }
         "DELETE" => {
             let entries = doc[&key].as_object_mut().ok_or(404u16)?;
@@ -298,6 +345,6 @@ fn reviews(req: &PluginRequest, user: &str, path: &str) -> Result<Value, u16> {
         }
         _ => return Err(405),
     }
-    store_doc(KEY, &doc)?;
+    store_doc(storage, &doc)?;
     Ok(json!({"success":true}))
 }

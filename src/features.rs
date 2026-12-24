@@ -49,8 +49,62 @@ fn request_json(req: &PluginRequest, max: usize) -> Result<Value, u16> {
 fn state_doc(key: &str, initial: Value) -> Result<Value, u16> {
     host::get_state(key).map_or(Ok(initial), |b| serde_json::from_slice(&b).map_err(|_| 500))
 }
+const PERSONAL_DOCUMENT_LIMIT: usize = 256 * 1024;
+const PERSONAL_TOTAL_LIMIT: usize = 1024 * 1024;
+
+// Count the actual documents so older installs need no quota migration and
+// failed writes cannot leave a separate usage counter out of sync.
+fn check_personal_size(key: &str, size: usize) -> Result<(), u16> {
+    let Some(user) = key
+        .strip_prefix("je:")
+        .and_then(|s| s.split_once(':').map(|p| p.0))
+        .or_else(|| key.strip_prefix("fe:guard:"))
+    else {
+        return Ok(());
+    };
+    if host::get_state(key).is_some_and(|old| old.len() > size) {
+        return Ok(());
+    }
+    if size > PERSONAL_DOCUMENT_LIMIT {
+        return Err(413);
+    }
+    let mut aliases = std::collections::BTreeSet::from([user.to_owned()]);
+    if let Ok(id) = item_id(user) {
+        aliases.insert(format!(
+            "{}-{}-{}-{}-{}",
+            &id[..8],
+            &id[8..12],
+            &id[12..16],
+            &id[16..20],
+            &id[20..]
+        ));
+        aliases.insert(id);
+    }
+    let mut total = size;
+    for uid in aliases {
+        let names = compat::DOCS.iter().map(|(_, file)| *file).chain([
+            "ddd-triggers.json",
+            "media-tags/presets",
+            "discovery-filter-profiles",
+        ]);
+        for other in names
+            .map(|name| format!("je:{uid}:{name}"))
+            .chain([format!("fe:guard:{uid}")])
+        {
+            if other != key {
+                total += host::get_state(&other).map_or(0, |v| v.len());
+                if total > PERSONAL_TOTAL_LIMIT {
+                    return Err(413);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn store_doc(key: &str, value: &Value) -> Result<(), u16> {
     let data = serde_json::to_vec(value).unwrap();
+    check_personal_size(key, data.len())?;
     if data.len() > 512 * 1024 {
         return Err(413);
     }
@@ -409,9 +463,13 @@ fn usage(req: &PluginRequest) -> Result<Value, u16> {
         payload["usageCounts"] = counts
     }
     if options["shareDataSizes"] == true {
-        for key in ["fe:reviews", "fe:catchup"] {
-            payload["dataBytes"][key] = json!(host::get_state(key).map_or(0, |b| b.len()))
-        }
+        let total: usize = (0..REVIEW_BUCKETS)
+            .map(|i| host::get_state(&format!("fe:reviews:{i}")).map_or(0, |b| b.len()))
+            .sum();
+        payload["dataBytes"][LEGACY_REVIEWS] =
+            json!(total + host::get_state(LEGACY_REVIEWS).map_or(0, |b| b.len()));
+        payload["dataBytes"]["fe:catchup"] =
+            json!(host::get_state("fe:catchup").map_or(0, |b| b.len()));
     }
     Ok(json!({"Payload":payload}))
 }

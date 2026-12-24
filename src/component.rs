@@ -212,7 +212,21 @@ impl Guest for Plugin {
                 .as_array()
                 .is_some_and(|list| !list.is_empty())
         {
-            return Err(format!("{id} completed with skipped accounts or items. Check user permissions and plugin storage."));
+            let count = report["usersFailed"].as_u64().unwrap_or_default()
+                + report["errors"]
+                    .as_array()
+                    .map_or(0, |rows| rows.len() as u64);
+            let sample = match id.as_str() {
+                "mdb-fetch" | "enhanced-metadata" | "seerr-watched" => report["errors"]
+                    .as_array()
+                    .and_then(|rows| rows.first())
+                    .map(|row| format!(" First failure: {row}"))
+                    .unwrap_or_default(),
+                _ => String::new(),
+            };
+            return Err(format!(
+                "{id} completed with {count} skipped accounts or items.{sample}"
+            ));
         }
         Ok(())
     }

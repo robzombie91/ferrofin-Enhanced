@@ -22,6 +22,96 @@ fn arr_feed(req: &PluginRequest) -> Result<Value, u16> {
     let feed = req.path.trim_start_matches("/arr/");
     arr_rows(&cfg, feed, &req.query)
 }
+const HISTORY_PAGE: usize = 200;
+
+#[derive(Default)]
+struct HistoryStream {
+    total: Option<u64>,
+    next: usize,
+    rows: std::vec::IntoIter<Value>,
+    selected: Vec<Value>,
+    failed: bool,
+}
+
+impl HistoryStream {
+    fn refill(&mut self, service: &str, instance: &Value) -> Result<(), u16> {
+        if self.failed || self.rows.len() > 0 || self.total.is_some_and(|n| self.next as u64 >= n) {
+            return Ok(());
+        }
+        let includes = if service == "Sonarr" {
+            "includeSeries=true&includeEpisode=true"
+        } else {
+            "includeMovie=true"
+        };
+        let page = self.next / HISTORY_PAGE + 1;
+        let path = format!("/api/v3/history?{includes}&pageSize={HISTORY_PAGE}&sortKey=date&sortDirection=descending&page={page}");
+        let mut data = upstream_get(
+            instance["Url"].as_str().unwrap_or(""),
+            instance["ApiKey"].as_str().unwrap_or(""),
+            &path,
+        )?;
+        let count = data["totalRecords"].as_u64().ok_or(502u16)?;
+        if self.total.is_some_and(|n| n != count)
+            || data["page"].as_u64().is_some_and(|p| p != page as u64)
+        {
+            return Err(502);
+        }
+        let records = data["records"].as_array_mut().ok_or(502u16)?;
+        let offset = (page - 1) * HISTORY_PAGE;
+        let expected = count.saturating_sub(offset as u64).min(HISTORY_PAGE as u64);
+        if records.len() as u64 != expected {
+            return Err(502);
+        }
+        self.total = Some(count);
+        self.rows = std::mem::take(records).into_iter();
+        if self.next > offset {
+            self.rows.nth(self.next - offset - 1);
+        }
+        Ok(())
+    }
+}
+
+// Seek directly for one server. For several, merge descending streams with
+// one page buffered per instance and only refill the stream we consumed.
+fn history_streams(
+    sources: &[(&str, Value)],
+    skip: usize,
+    take: usize,
+) -> Result<Vec<HistoryStream>, u16> {
+    let mut streams: Vec<_> = sources.iter().map(|_| HistoryStream::default()).collect();
+    let skip = if let [only] = streams.as_mut_slice() {
+        only.next = skip;
+        0
+    } else {
+        skip
+    };
+    for index in 0..skip.checked_add(take).ok_or(400u16)? {
+        for (stream, (service, instance)) in streams.iter_mut().zip(sources) {
+            if stream.refill(service, instance).is_err() {
+                stream.failed = true;
+            }
+        }
+        let Some(stream) = streams
+            .iter_mut()
+            .rev()
+            .filter(|s| s.rows.len() > 0)
+            .max_by(|a, b| {
+                a.rows.as_slice()[0]["date"]
+                    .as_str()
+                    .cmp(&b.rows.as_slice()[0]["date"].as_str())
+            })
+        else {
+            break;
+        };
+        let row = stream.rows.next().unwrap();
+        stream.next = stream.next.checked_add(1).ok_or(400u16)?;
+        if index >= skip {
+            stream.selected.push(row);
+        }
+    }
+    Ok(streams)
+}
+
 fn arr_pages(instance: &Value, suffix: &str, feed: &str) -> Result<Vec<Value>, u16> {
     let mut rows = vec![];
     let mut total = None;
@@ -106,119 +196,138 @@ fn arr_rows(cfg: &Value, feed: &str, query: &str) -> Result<Value, u16> {
             return Err(400);
         }
     }
+    let take = param("take").parse::<usize>().unwrap_or(20).clamp(1, 50);
+    let skip = param("skip").parse::<usize>().unwrap_or(0);
+    let mut total = 0u64;
+    let mut sources = vec![];
     for service in ["Sonarr", "Radarr"] {
-        let tv = service == "Sonarr";
-        let includes = if tv {
-            "includeSeries=true&includeEpisode=true"
-        } else {
-            "includeMovie=true"
-        };
-        let suffix = match feed {
-            "calendar" => format!(
-                "/api/v3/calendar?{includes}&unmonitored=true&start={}&end={}",
-                encode_param(&start),
-                encode_param(&end)
-            ),
-            "queue" => format!("/api/v3/queue?{includes}&pageSize=1000"),
-            "history" => format!(
-                "/api/v3/history?{includes}&pageSize=200&sortKey=date&sortDirection=descending"
-            ),
-            _ => return Err(404),
-        };
         for instance in services::instances(cfg, service)
             .ok_or(500u16)?
             .into_iter()
             .filter(|i| i["Enabled"] != false)
             .take(8)
         {
-            let name = instance["Name"].as_str().unwrap_or(service);
-            let Ok(list) = arr_pages(&instance, &suffix, feed) else {
-                errors.push(json!({"source":service,"instanceName":name,"message":"Service unavailable or invalid response"}));
-                continue;
+            sources.push((service, instance));
+        }
+    }
+    let mut history = if feed == "history" {
+        history_streams(&sources, skip, take)?.into_iter()
+    } else {
+        Vec::new().into_iter()
+    };
+    for (service, instance) in sources {
+        let tv = service == "Sonarr";
+        let includes = if tv {
+            "includeSeries=true&includeEpisode=true"
+        } else {
+            "includeMovie=true"
+        };
+        let name = instance["Name"].as_str().unwrap_or(service);
+        let result = if let Some(stream) = history.next() {
+            total = total.saturating_add(stream.total.unwrap_or_default());
+            if stream.failed {
+                Err(502)
+            } else {
+                Ok(stream.selected)
+            }
+        } else {
+            let suffix = match feed {
+                "calendar" => format!(
+                    "/api/v3/calendar?{includes}&unmonitored=true&start={}&end={}",
+                    encode_param(&start),
+                    encode_param(&end)
+                ),
+                "queue" => format!("/api/v3/queue?{includes}&pageSize=1000"),
+                _ => return Err(404),
             };
-            for row in &list {
-                let title = if tv {
-                    &row["series"]
-                } else if feed == "calendar" {
-                    row
-                } else {
-                    &row["movie"]
-                };
-                let episode = if feed == "calendar" {
-                    row
-                } else {
-                    &row["episode"]
-                };
-                let id = row["id"].to_string();
-                let size = row["size"].as_f64().unwrap_or(0.);
-                let remaining = row["sizeleft"].as_f64().unwrap_or(size);
-                let progress = if size > 0. {
-                    (100. * (1. - remaining / size)).clamp(0., 100.)
-                } else {
-                    0.
-                };
-                let subtitle = if tv {
-                    format!(
-                        "S{:02}E{:02} - {}",
-                        episode["seasonNumber"].as_u64().unwrap_or(0),
-                        episode["episodeNumber"].as_u64().unwrap_or(0),
-                        episode["title"].as_str().unwrap_or("")
-                    )
-                } else {
-                    title["year"]
-                        .as_u64()
-                        .map(|y| y.to_string())
-                        .unwrap_or_default()
-                };
-                let image = |kind| {
-                    title["images"]
-                        .as_array()?
-                        .iter()
-                        .find(|i| i["coverType"] == kind)?["remoteUrl"]
-                        .as_str()
-                        .filter(|s| s.starts_with("https://"))
-                };
-                let mut item = json!({"id":id,"source":service,"instanceName":name,"title":title["title"].as_str().unwrap_or("Unknown"),"subtitle":subtitle,
+            arr_pages(&instance, &suffix, feed)
+        };
+        let Ok(list) = result else {
+            errors.push(json!({"source":service,"instanceName":name,"message":"Service unavailable or invalid response"}));
+            continue;
+        };
+        for row in &list {
+            let title = if tv {
+                &row["series"]
+            } else if feed == "calendar" {
+                row
+            } else {
+                &row["movie"]
+            };
+            let episode = if feed == "calendar" {
+                row
+            } else {
+                &row["episode"]
+            };
+            let id = row["id"].to_string();
+            let size = row["size"].as_f64().unwrap_or(0.);
+            let remaining = row["sizeleft"].as_f64().unwrap_or(size);
+            let progress = if size > 0. {
+                (100. * (1. - remaining / size)).clamp(0., 100.)
+            } else {
+                0.
+            };
+            let subtitle = if tv {
+                format!(
+                    "S{:02}E{:02} - {}",
+                    episode["seasonNumber"].as_u64().unwrap_or(0),
+                    episode["episodeNumber"].as_u64().unwrap_or(0),
+                    episode["title"].as_str().unwrap_or("")
+                )
+            } else {
+                title["year"]
+                    .as_u64()
+                    .map(|y| y.to_string())
+                    .unwrap_or_default()
+            };
+            let image = |kind| {
+                title["images"]
+                    .as_array()?
+                    .iter()
+                    .find(|i| i["coverType"] == kind)?["remoteUrl"]
+                    .as_str()
+                    .filter(|s| s.starts_with("https://"))
+            };
+            let mut item = json!({"id":id,"source":service,"instanceName":name,"title":title["title"].as_str().unwrap_or("Unknown"),"subtitle":subtitle,
                     "type":if tv{"Series"}else{"Movie"},"tmdbId":title["tmdbId"],"tvdbId":title["tvdbId"],"imdbId":title["imdbId"],"episodeTvdbId":episode["tvdbId"],
                     "seasonNumber":episode["seasonNumber"],"episodeNumber":episode["episodeNumber"],"episodeTitle":episode["title"],"seriesId":row["seriesId"],
                     "hasFile":row["hasFile"],"monitored":row["monitored"],"posterUrl":image("poster"),"backdropUrl":image("fanart")});
-                if feed == "calendar" {
-                    let dates: &[(&str, &str)] = if tv {
-                        &[("airDateUtc", "Episode")]
-                    } else {
-                        &[
-                            ("inCinemas", "CinemaRelease"),
-                            ("physicalRelease", "PhysicalRelease"),
-                            ("digitalRelease", "DigitalRelease"),
-                        ]
-                    };
-                    for (field, kind) in dates {
-                        if let Some(date) = row[*field].as_str().filter(|s| {
-                            s.len() >= 10
-                                && s.is_ascii()
-                                && s[..10] >= start[..10]
-                                && s[..10] <= end[..10]
-                        }) {
-                            item["id"] = json!(format!("{service}-{name}-{id}-{kind}"));
-                            item["releaseDate"] = json!(date);
-                            item["releaseType"] = json!(kind);
-                            items.push(item.clone())
-                        }
-                    }
+            if feed == "calendar" {
+                let dates: &[(&str, &str)] = if tv {
+                    &[("airDateUtc", "Episode")]
                 } else {
-                    item["progress"] = json!(progress);
-                    for (target, source) in [
-                        ("status", "status"),
-                        ("totalSize", "size"),
-                        ("sizeRemaining", "sizeleft"),
-                        ("timeRemaining", "timeleft"),
-                        ("eventType", "eventType"),
-                        ("date", "date"),
-                    ] {
-                        item[target] = row[source].clone();
+                    &[
+                        ("inCinemas", "CinemaRelease"),
+                        ("physicalRelease", "PhysicalRelease"),
+                        ("digitalRelease", "DigitalRelease"),
+                    ]
+                };
+                for (field, kind) in dates {
+                    if let Some(date) = row[*field].as_str().filter(|s| {
+                        s.len() >= 10
+                            && s.is_ascii()
+                            && s[..10] >= start[..10]
+                            && s[..10] <= end[..10]
+                    }) {
+                        item["id"] = json!(format!("{service}-{name}-{id}-{kind}"));
+                        item["releaseDate"] = json!(date);
+                        item["releaseType"] = json!(kind);
+                        items.push(item.clone())
                     }
-                    items.push(item)
                 }
+            } else {
+                item["progress"] = json!(progress);
+                for (target, source) in [
+                    ("status", "status"),
+                    ("totalSize", "size"),
+                    ("sizeRemaining", "sizeleft"),
+                    ("timeRemaining", "timeleft"),
+                    ("eventType", "eventType"),
+                    ("date", "date"),
+                ] {
+                    item[target] = row[source].clone();
+                }
+                items.push(item)
             }
         }
     }
@@ -227,12 +336,8 @@ fn arr_rows(cfg: &Value, feed: &str, query: &str) -> Result<Value, u16> {
     }
     if feed == "history" {
         items.sort_by(|a, b| b["date"].as_str().cmp(&a["date"].as_str()));
-        let take = param("take").parse::<usize>().unwrap_or(20).clamp(1, 50);
-        let skip = param("skip").parse::<usize>().unwrap_or(0);
-        let pages = items.len().div_ceil(take);
-        return Ok(
-            json!({"items":items.into_iter().skip(skip).take(take).collect::<Vec<_>>(),"totalPages":pages,"visible":true,"errors":errors}),
-        );
+        let pages = total.div_ceil(take as u64);
+        return Ok(json!({"items":items,"totalPages":pages,"visible":true,"errors":errors}));
     }
     Ok(json!({"items":items,"errors":errors}))
 }

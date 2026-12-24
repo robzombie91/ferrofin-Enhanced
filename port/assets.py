@@ -45,6 +45,10 @@ def content(path):
     if path.name=='reviews.js':
         source=source.replace('body: { text, target: targets.server }', "body: { text, source: 'auto', target: targets.server }")
     if path==root/'Configuration/admin/sections.js':
+        start=source.index('    const shot = (alt, file, small)')
+        end=source.index('    JEAdmin.define(',start)
+        source=source[:start]+"""    const shot = (alt, file) => ' <a href="https://cdn.jsdelivr.net/gh/n00bcodr/Jellyfin-Enhanced@main/docs/images/' + file + '" target="_blank" rel="noopener noreferrer">View screenshot: ' + alt + '</a>';
+""" +source[end:]
         source=source.replace("title: 'Audio Language Tags'", "title: 'Ferrofin Metadata and Audio Language Tags'")
         source=source.replace("                { id: 'audioLanguageTagSyncEnabled'", """                { id: 'ferrofinMetadataEnabled', prop: 'FerrofinMetadataEnabled', type: 'toggle', label: 'Enable Ferrofin metadata provider', desc: 'Review the audio and Arr tag switches first. Tags are visible throughout the library. Enable Ferrofin Enhanced in the library metadata downloaders for movies and series. Schedule Refresh Enhanced metadata to check existing items ten at a time. Existing tags cannot be deleted by a provider.' },
                 { id: 'ferrofinCommunityRating', prop: 'FerrofinCommunityRating', type: 'toggle', label: 'Offer cached MDBList community scores', desc: 'Enable MDBList and fetch ratings first. The provider uses your community rating source and fallback. Put Enhanced last to fill gaps. Ferrofin applies the library provider order and field locks.' },
@@ -296,6 +300,7 @@ for name,path in pages.items():
 for folder,base in [(js,'/js/'),(root/'Assets/Cdn','/cdn/'),(Path('port/cdn'),'/cdn/')]:
     for path in sorted(folder.rglob('*')):
         if not path.is_file():continue
+        if path.parent.name=='je-docs-img':continue
         route=base+path.relative_to(folder).as_posix()
         mime={'.js':'application/javascript','.json':'application/json','.woff2':'font/woff2'}.get(path.suffix) or mimetypes.guess_type(str(path))[0] or 'application/octet-stream'
         data=content(path) if path.suffix in ('.js','.css','.html') else path.read_bytes()

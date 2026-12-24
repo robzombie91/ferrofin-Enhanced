@@ -1,4 +1,6 @@
-# Ferrofin Enhanced 0.8.0 preview
+# Ferrofin Enhanced
+
+The catalog offers **0.8.1 preview**. The [0.8.1 release](BATCH-0.8.1.md) includes fixes for maintenance recovery, storage limits, Arr history and scheduled tasks.
 
 ## Install from the Ferrofin plugin catalog
 
@@ -12,7 +14,7 @@
 3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
 4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
 
-For manual installation, download the [0.8.0 WASM](artifacts/0.8.0/ferrofin_enhanced.wasm) and [checksum](artifacts/0.8.0/SHA256SUMS), then follow [Install and check](#install-and-check).
+For manual installation, download the [0.8.1 WASM](artifacts/0.8.1/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.1/SHA256SUMS) or [ZIP](artifacts/0.8.1/ferrofin-enhanced-0.8.1.zip), then follow [Install and check](#install-and-check).
 
 ## Port status
 
@@ -159,7 +161,7 @@ sudo docker restart ferrofin
 sudo docker logs --since 2m ferrofin 2>&1 | grep -Ei 'enhanced|3da0fccd|wasm'
 ```
 
-Look for version 0.8.0 and the registered web transform. Hard-refresh the browser. In the dashboard’s left menu, open Jellyfin Enhanced under Plugins. This is the main settings page for Ferrofin Enhanced. Verify Overview, Display and Media Tags. Change a reversible preference and reload. Check the user menu for Jellyfin Enhanced and confirm bookmark isolation with two accounts. The web transform requires the server-hosted index.html. A separate web frontend may bypass it.
+Check the installed version and the registered web transform. Hard-refresh the browser. In the dashboard’s left menu, open Jellyfin Enhanced under Plugins. This is the main settings page for Ferrofin Enhanced. Verify Overview, Display and Media Tags. Change a reversible preference and reload. Check the user menu for Jellyfin Enhanced and confirm bookmark isolation with two accounts. The web transform requires the server-hosted index.html. A separate web frontend may bypass it.
 
 ### Optional API and private service access
 

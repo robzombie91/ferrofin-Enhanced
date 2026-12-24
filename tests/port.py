@@ -9,6 +9,8 @@ with tempfile.TemporaryDirectory() as temp:
     html=(root/'@Jellyfin Enhanced').read_text()
     server=(root/'js/enhanced/admintags/sections/server.js').read_text()
     engine=(root/'Configuration/jeAdmin.js').read_text()
+    assert 'je-docs-img/' not in engine and 'View screenshot' in engine
+    assert not (root/'cdn/je-docs-img').exists()
     assert 'arrTagsClearOldTags' not in engine and 'Refresh Enhanced metadata' in engine
     assert '/audio-language-tags' in (root/'js/enhanced/itemdetails/features-details-media-info.js').read_text()
     for key in ('FerrofinMetadataEnabled','FerrofinCommunityRating','FerrofinAutoSeasonRequests','FerrofinAutoMovieRequests','FerrofinRemoveWatchedRequests'):

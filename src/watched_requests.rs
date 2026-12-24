@@ -125,6 +125,7 @@ fn remove_watched_requests() -> Result<Value, u16> {
     let users = accounts["results"].as_array().ok_or(502u16)?;
     let requests = client.complete_list(None, true)?;
     let mut removed = 0;
+    let mut errors = vec![];
     for row in requests["results"].as_array().ok_or(502u16)? {
         let Some(identity) = watched_identity(row) else {
             continue;
@@ -156,17 +157,25 @@ fn remove_watched_requests() -> Result<Value, u16> {
             })
             .count()
             != 1
-            || !unrestricted_viewer(&uid)?
-            || !request_watched(&client, &uid, &identity)?
         {
             continue;
         }
-        let path = format!("request/{}", identity["request"]);
-        if watched_identity(&client.send(&path, None, None)?).as_ref() != Some(&identity) {
-            continue;
+        let result = (|| -> Result<bool, u16> {
+            if !unrestricted_viewer(&uid)? || !request_watched(&client, &uid, &identity)? {
+                return Ok(false);
+            }
+            let path = format!("request/{}", identity["request"]);
+            if watched_identity(&client.send(&path, None, None)?).as_ref() != Some(&identity) {
+                return Ok(false);
+            }
+            client.call("DELETE", &path, None, None)?;
+            Ok(true)
+        })();
+        match result {
+            Ok(true) => removed += 1,
+            Ok(false) => (),
+            Err(code) => errors.push(json!({"request":identity["request"],"status":code})),
         }
-        client.call("DELETE", &path, None, None)?;
-        removed += 1;
     }
-    Ok(json!({"removed":removed}))
+    Ok(json!({"removed":removed,"errors":errors}))
 }

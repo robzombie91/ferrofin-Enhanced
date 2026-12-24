@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.1",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/75abd4cc922ef5bf129e38982dc09b6b1a5df50a/artifacts/0.8.1/ferrofin_enhanced.wasm",
+        "checksum": "690d7dc299c4d9ef42b42c667153e12e",
+        "sha256": "96c081cafa6080b3633c55a331e47b5547219687aef3efe5156c8a21462e5e63",
+        "timestamp": "2026-12-24T21:45:33Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Fixes maintenance recovery for deleted users, limits personal storage, pages Arr history and keeps scheduled tasks moving after individual failures. Adds browser caching and separate review storage. Back up state before updating. Older versions cannot display new reviews."
+      },
+      {
         "version": "0.8.0",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/ad7dca129a8868b9a2e5c88559bbe0e94a58aad4/artifacts/0.8.0/ferrofin_enhanced.wasm",

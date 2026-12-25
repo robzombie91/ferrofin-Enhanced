@@ -124,7 +124,7 @@
     async function getRandomItem() {
         const userId = ApiClient.getCurrentUserId();
         if (!userId) {
-            console.error("🪼 Jellyfin Enhanced: User not logged in.");
+            console.error("🪼 Ferrofin Enhanced: User not logged in.");
             return null;
         }
 
@@ -142,7 +142,7 @@
             }
             return items[Math.floor(Math.random() * items.length)];
         } catch (error) {
-            console.error('🪼 Jellyfin Enhanced: Error fetching random item:', error);
+            console.error('🪼 Ferrofin Enhanced: Error fetching random item:', error);
             JE.toast(`${JE.icon(JE.IconName.ERROR)} ${error.message || 'Unknown error'}`, 2000);
             return null;
         }
@@ -168,7 +168,7 @@
             JE.toast(fallbackNotice || JE.t('toast_random_item_loaded'), fallbackNotice ? 3000 : 2000);
             fallbackNotice = null;
         } else {
-            console.error('🪼 Jellyfin Enhanced: Invalid item object or ID:', item);
+            console.error('🪼 Ferrofin Enhanced: Invalid item object or ID:', item);
             JE.toast(JE.t('toast_generic_error'), 2000);
         }
     }

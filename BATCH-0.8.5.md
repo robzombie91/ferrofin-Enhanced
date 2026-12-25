@@ -8,7 +8,7 @@ The player reads the signed-in viewer’s library cards, visible views, preferen
 
 Choose a film, episode, special or Next Up to play that single item. Partially watched items resume at the saved position. This feature does not replace the player’s autoplay queue. The timeline opens around the current item and loads 50 entries at a time.
 
-**Jellyfin Enhanced → Playback → In-player Franchise Organizer integration** is enabled by default and independent of **In-player episode preview**. Turning it off stops new Organizer lookups. The episode browser still works without Organizer.
+**Ferrofin Enhanced → Playback → In-player Franchise Organizer integration** is enabled by default and independent of **In-player episode preview**. Turning it off stops new Organizer lookups. The episode browser still works without Organizer.
 
 ## Upgrade and verification
 

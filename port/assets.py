@@ -290,7 +290,22 @@ def content(path):
 files = {}
 def add(path, data, mime):
     assert path not in files
-    files[path] = (data.encode() if isinstance(data,str) else data,mime)
+    if isinstance(data, str):
+        data = data.encode()
+    # Keep dashboard links and script selectors in sync with the display name.
+    # Locale JSON arrives as bytes. Preserve compact JS and storage identifiers.
+    if mime.startswith('text/') or mime in ('application/javascript', 'application/json'):
+        data = data.replace(b'Jellyfin Enhanced', b'Ferrofin Enhanced')
+        data = data.replace(b'Jellyfin%20Enhanced', b'Ferrofin%20Enhanced')
+        data = data.replace(b'jellyfin enhanced', b'ferrofin enhanced')
+    if path == '/Configuration/jeAdmin.js':
+        credits = b'<ul class="jea-credits">'
+        assert data.count(credits) == 1
+        data = data.replace(credits, credits +
+            b'<li><strong>Original plugin</strong><span>Based on '
+            b'<a href="https://github.com/n00bcodr/Jellyfin-Enhanced" target="_blank" rel="noopener">'
+            b'Jellyfin Enhanced</a> by n00bcodr</span></li>')
+    files[path] = (data, mime)
 
 conf=root/'Configuration'
 js=root/'js'
@@ -311,7 +326,7 @@ end=page.index('Dashboard.hideLoadingMsg()',start)
 page=page[:start]+'await window.ferrofinEnhancedPatch({ClearLocalStorageTimestamp:Date.now()},{});\n'+page[end:]
 page+='\n'+content(Path('port/splash.js'))+'\n'+content(Path('port/server-key.js'))
 add('/Configuration/page.js','(() => {\n'+page+'\n})();','application/javascript')
-pages={'Jellyfin Enhanced':conf/'configPage.html','JellyfinEnhancedMediaTags':conf/'mediaTagsPage.html'}
+pages={'Ferrofin Enhanced':conf/'configPage.html','JellyfinEnhancedMediaTags':conf/'mediaTagsPage.html'}
 for path in sorted((root/'PluginPages').glob('*.html')):
     pages[path.stem[0].lower()+path.stem[1:]]=path
 for name,path in pages.items():

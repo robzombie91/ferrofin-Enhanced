@@ -11,9 +11,15 @@ with tempfile.TemporaryDirectory() as temp:
     assert panel.count("franchisePreviewToggle")==1 and "franchisePreviewEnabled" in (root/"js/enhanced/settingspanel/ui-panel-settings.js").read_text()
     assert "episodePreviewEnabled" in (root/"js/enhanced/settingspanel/ui-panel-settings.js").read_text()
     print(Path('tests/episode-preview.js').read_text().replace('// PLAYER', (root/'js/enhanced/player/now-playing.js').read_text()))
-    html=(root/'@Jellyfin Enhanced').read_text()
+    html=(root/'@Ferrofin Enhanced').read_text()
+    assert '<title>Ferrofin Enhanced</title>' in html
+    assert 'plugin="Ferrofin Enhanced"' in html
+    assert 'Ferrofin%20Enhanced' in (root/'Configuration/page.js').read_text()
+    assert 'Ferrofin Enhanced' in (root/'js/locales/en.json').read_text()
     server=(root/'js/enhanced/admintags/sections/server.js').read_text()
     engine=(root/'Configuration/jeAdmin.js').read_text()
+    assert 'Jellyfin Enhanced</a> by n00bcodr' in engine
+    assert 'Ferrofin Enhanced' in panel and 'Jellyfin Enhanced' not in panel
     assert 'je-docs-img/' not in engine and 'View screenshot' in engine
     assert not (root/'cdn/je-docs-img').exists()
     assert 'arrTagsClearOldTags' not in engine and 'Refresh Enhanced metadata' in engine

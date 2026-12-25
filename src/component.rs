@@ -80,7 +80,7 @@ impl Guest for Plugin {
             path_pattern: r"^index\.html$".into(),
             search: "</body>".into(),
             replace: format!(
-                r#"<script plugin="Jellyfin Enhanced" version="{version}" dev="false" src="../Plugins/{id}/web/script?v={version}" defer></script></body>"#
+                r#"<script plugin="Ferrofin Enhanced" version="{version}" dev="false" src="../Plugins/{id}/web/script?v={version}" defer></script></body>"#
             ),
         }]
     }

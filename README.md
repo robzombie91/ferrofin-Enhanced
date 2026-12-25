@@ -20,13 +20,13 @@ For manual installation, download the [0.8.5 WASM](artifacts/0.8.5/ferrofin_enha
 
 During episode playback, select **Episodes** beside the web player’s settings button. Choose a season to see thumbnails, descriptions, runtime and watched status. Select an episode to play it from its saved position. The browser uses the signed-in viewer’s library and requires a matching local playback session to switch episodes.
 
-This feature is enabled by default in the local build. Each viewer can turn off **In-player episode preview** beside the automatic picture-in-picture setting in Jellyfin Enhanced. Inspired by [Namo2’s InPlayerEpisodePreview](https://github.com/Namo2/InPlayerEpisodePreview).
+This feature is enabled by default in the local build. Each viewer can turn off **In-player episode preview** beside the automatic picture-in-picture setting in Ferrofin Enhanced. Inspired by [Namo2’s InPlayerEpisodePreview](https://github.com/Namo2/InPlayerEpisodePreview).
 
 ## In-player Franchise Organizer integration
 
 Open the player’s list button while watching a movie or episode in a [Franchise Organizer](https://github.com/robzombie91/ferrofin-franchise-organizer) library card. Select a franchise, pick a view and watch order, or play **Next Up**. The player reads the viewer’s saved preferences and keeps any changes local to the dialog.
 
-The independent **In-player Franchise Organizer integration** toggle is enabled by default under **Jellyfin Enhanced → Playback**. See the [0.8.5 notes](BATCH-0.8.5.md) for matching rules and playback behavior.
+The independent **In-player Franchise Organizer integration** toggle is enabled by default under **Ferrofin Enhanced → Playback**. See the [0.8.5 notes](BATCH-0.8.5.md) for matching rules and playback behavior.
 
 ## Port status
 
@@ -44,7 +44,7 @@ A Rust wasm32-wasip2 backend for the original [Jellyfin Enhanced client in robzo
 
 ## Scope
 
-This build replaces the earlier custom form with the original HTML, CSS, scripts, icons and localization files. The dashboard and the user menu retain the name Jellyfin Enhanced where the original client expects it. The server lists the plugin as Ferrofin Enhanced. The 14 admin tabs, section engine, descriptions, search, shortcut editor and tag controls come from the pinned fork. Browser modules remain JavaScript. Rust handles plugin registration, bundling and delivery, authentication checks, configuration projections, user state, styles and service adapters.
+This build replaces the earlier custom form with the original HTML, CSS, scripts, icons and localization files. The dashboard and user menu both display Ferrofin Enhanced. The 14 admin tabs, section engine, descriptions, search, shortcut editor and tag controls come from the pinned fork. Browser modules remain JavaScript. Rust handles plugin registration, bundling and delivery, authentication checks, configuration projections, user state, styles and service adapters.
 
 **This is an incomplete backend port.** Controls from the original are visible even when a corresponding server feature is unavailable. A saved setting says that the value was stored. It does not confirm that a related service or scheduled job ran. Do not rely on this preview to enforce access restrictions, user maintenance, content filtering or spoiler protection.
 
@@ -187,7 +187,7 @@ sudo docker restart ferrofin
 sudo docker logs --since 2m ferrofin 2>&1 | grep -Ei 'enhanced|3da0fccd|wasm'
 ```
 
-Check the installed version and the registered web transform. Hard-refresh the browser. In the dashboard’s left menu, open Jellyfin Enhanced under Plugins. This is the main settings page for Ferrofin Enhanced. Verify Overview, Display and Media Tags. Change a reversible preference and reload. Check the user menu for Jellyfin Enhanced and confirm bookmark isolation with two accounts. The web transform requires the server-hosted index.html. A separate web frontend may bypass it.
+Check the installed version and the registered web transform. Hard-refresh the browser. In the dashboard’s left menu, open Ferrofin Enhanced under Plugins. This is the main settings page for Ferrofin Enhanced. Verify Overview, Display and Media Tags. Change a reversible preference and reload. Check the user menu for Ferrofin Enhanced and confirm bookmark isolation with two accounts. The web transform requires the server-hosted index.html. A separate web frontend may bypass it.
 
 ### Optional API and private service access
 
@@ -204,9 +204,13 @@ sudo docker compose -f compose.ferrofin.yaml -f "$override" up -d --no-deps --fo
 
 Keep both files on future Compose runs or append the UUID to the existing comma-separated FERROFIN_WASM_PRIVATE_HTTP_ALLOW in the base file. A plain restart cannot apply an environment change.
 
-Create a dedicated server API key in Ferrofin. In Jellyfin Enhanced open Extras → Active Streams → Ferrofin API key and choose **Test and save**. Refresh, then test again with the field empty to verify persistence. The connection check reads Sessions. Verify each external service separately using its own credentials. Removing the saved key clears the plugin copy. Revoke it separately on the server.
+Create a dedicated server API key in Ferrofin. In Ferrofin Enhanced open Extras → Active Streams → Ferrofin API key and choose **Test and save**. Refresh, then test again with the field empty to verify persistence. The connection check reads Sessions. Verify each external service separately using its own credentials. Removing the saved key clears the plugin copy. Revoke it separately on the server.
 
 To roll back, reinstall the previous WASM at the same filename and restart Ferrofin. Restore the server data backup if configuration also needs to be rolled back.
+
+## Credits
+
+Ferrofin Enhanced is based on [Jellyfin Enhanced](https://github.com/n00bcodr/Jellyfin-Enhanced), created by [n00bcodr](https://github.com/n00bcodr). Thank you to n00bcodr and the original project’s contributors.
 
 ## Sources and licensing
 

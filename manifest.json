@@ -2,7 +2,7 @@
   {
     "name": "Ferrofin Enhanced",
     "guid": "3da0fccd-c298-482a-b70d-d48ed054826b",
-    "description": "Jellyfin Enhanced web client and settings for Ferrofin (partial Rust backend).",
+    "description": "Ferrofin Enhanced web client and settings (partial Rust backend).",
     "owner": "robzombie91",
     "category": "General",
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",

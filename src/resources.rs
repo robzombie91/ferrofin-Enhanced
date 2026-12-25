@@ -15,7 +15,7 @@ pub fn pages() -> impl Iterator<Item = (&'static str, &'static [u8], bool)> {
         (
             name,
             required(&format!("@{name}")),
-            name == "Jellyfin Enhanced",
+            name == "Ferrofin Enhanced",
         )
     })
 }
@@ -128,7 +128,7 @@ mod tests {
         let links: Vec<_> = pages()
             .filter_map(|(name, _, in_menu)| in_menu.then_some(name))
             .collect();
-        assert_eq!(links, ["Jellyfin Enhanced"]);
+        assert_eq!(links, ["Ferrofin Enhanced"]);
     }
 
     #[test]

@@ -11,7 +11,7 @@ publish = false
 [package.metadata.ferrofin]
 guid = "3da0fccd-c298-482a-b70d-d48ed054826b"
 name = "Ferrofin Enhanced"
-description = "Jellyfin Enhanced web client and settings for Ferrofin (partial Rust backend)."
+description = "Ferrofin Enhanced web client and settings (partial Rust backend)."
 owner = "robzombie91"
 category = "General"
 

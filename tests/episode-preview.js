@@ -1,14 +1,23 @@
 {
-    const window = { JellyfinEnhanced: {} };
-    let sync, button, dialog, sent, ambiguous = true;
-    const setInterval = fn => { sync = fn; };
+    const window = { JellyfinEnhanced: {currentSettings:{episodePreviewEnabled:false}} };
+    let button, dialog, sent, ambiguous = true;
+    const events = {};
+    let changed, toolbar = false, retry, attempts = 0;
+    const setInterval = () => {};
+    const setTimeout = (fn, delay) => (retry = {fn, delay});
+    const clearTimeout = () => {};
+    class MutationObserver {
+        constructor(fn) { changed = fn; }
+        observe() {}
+        disconnect() {}
+    }
     const next = 'b'.repeat(32);
     const id = 'a'.repeat(32);
     const video = { src: '/Videos/' + id + '/stream', isConnected: true };
-    const anchor = { isConnected: true, before(node) { button = node; } };
+    const anchor = { isConnected: true, before(node) { button = node; node.isConnected = true; } };
     const document = {
-        addEventListener() {},
-        querySelector: q => q === 'video' ? video : anchor,
+        addEventListener(name, fn) { events[name] = fn; },
+        querySelector: q => q === 'video' ? video : q.includes('Settings') && !toolbar ? null : anchor,
         body: { append(node) { dialog = node; } },
         createElement: () => ({
             remove() {}, children: [], setAttribute(k,v) { this[k] = v; },
@@ -25,7 +34,10 @@
     const session = { Id:'local', DeviceId:'device', UserId:'user', NowPlayingItem:{Id:id} };
     const ApiClient = window.ApiClient = {
         getCurrentUserId: () => 'user', deviceId: () => 'device',
-        getItem: async (_, item) => ({ Type:'Episode', SeriesId:'series', SeasonId:item === next ? 'two' : 'one' }),
+        getItem: async (_, item) => {
+            if (++attempts === 1) throw Error('Not ready');
+            return { Type:'Episode', SeriesId:'series', SeasonId:item === next ? 'two' : 'one' };
+        },
         getUrl: (path, args) => ({ path, args }),
         ajax: async ({ url, type }) => {
             if (type === 'POST') sent = url;
@@ -38,10 +50,19 @@
     // PLAYER
     async function previewTest() {
         window.JellyfinEnhanced.currentSettings = {episodePreviewEnabled:false};
-        await sync();
+        await events.loadstart();
         if (button) throw Error("Disabled preview visible");
         window.JellyfinEnhanced.currentSettings.episodePreviewEnabled = true;
-        await sync();
+        await events.loadstart();
+        if (!retry || retry.delay > 200) throw Error('Slow startup retry');
+        await events.loadedmetadata();
+        if (button || attempts !== 2) throw Error('Metadata should precede toolbar');
+        toolbar = true;
+        changed();
+        if (!button) throw Error('Missing button on toolbar insertion');
+        button.isConnected = false;
+        changed();
+        if (!button.isConnected || attempts !== 2) throw Error('Toolbar rebuild failed');
         button.onclick({stopPropagation() {}});
         for (let i=0; i<8; i++) await Promise.resolve();
         const [,header,,list] = dialog.children;
@@ -61,7 +82,7 @@
             sent = null;
             session.NowPlayingItem = reported;
             video.src = '/Videos/' + current + '/stream';
-            await sync();
+            await events.loadstart();
             button.onclick({stopPropagation() {}});
             for (let i=0; i<8; i++) await Promise.resolve();
             const [,newHeader,,rows] = dialog.children;

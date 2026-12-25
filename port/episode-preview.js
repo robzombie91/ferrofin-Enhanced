@@ -142,27 +142,45 @@
         }).catch(() => { status.textContent = 'Could not load seasons.'; });
     }
 
+    // Resolve the episode while the player builds its controls. A rebuilt
+    // toolbar can reuse the same button without another metadata request.
+    function mount(state) {
+        if (!state.button) return;
+        const anchor = document.querySelector('#videoOsdPage:not(.hide) .btnVideoOsdSettings');
+        if (anchor && (anchor !== state.anchor || !state.button.isConnected)) {
+            state.anchor = anchor;
+            anchor.before(state.button);
+        }
+    }
+
     async function sync() {
-        const enabled = JE.currentSettings?.episodePreviewEnabled !== false;
-        const anchor = enabled && document.querySelector('#videoOsdPage:not(.hide) .btnVideoOsdSettings');
-        const video = document.querySelector('video');
-        const user = window.ApiClient?.getCurrentUserId?.();
-        const src = video?.currentSrc || video?.src;
-        if (active?.current()) return;
-        active?.button?.remove();
-        active?.dialog?.close();
-        active = null;
-        if (!anchor || !video || !src || !user) return;
-        const state = active = {
-            user,
-            current: () => active === state && JE.currentSettings?.episodePreviewEnabled !== false && anchor.isConnected && video.isConnected &&
-                (video.currentSrc || video.src) === src && window.ApiClient?.getCurrentUserId?.() === user
-        };
+        if (active?.current()) {
+            mount(active);
+            if (!active.retry) return;
+            clearTimeout(active.retry);
+            active.retry = null;
+        } else {
+            active?.button?.remove();
+            active?.dialog?.close();
+            active = null;
+            if (JE.currentSettings?.episodePreviewEnabled === false) return;
+            const video = document.querySelector('video');
+            const user = window.ApiClient?.getCurrentUserId?.();
+            const src = video?.currentSrc || video?.src;
+            if (!video || !src || !user || (!observed && !resolver.itemIdFromSource(video))) return;
+            const state = active = {
+                user, video, delay: 150,
+                current: () => active === state && JE.currentSettings?.episodePreviewEnabled !== false &&
+                    video.isConnected && (video.currentSrc || video.src) === src &&
+                    window.ApiClient?.getCurrentUserId?.() === user
+            };
+        }
+        const state = active;
         try {
-            state.id = await resolver.resolveItemId(video);
+            state.id = await resolver.resolveItemId(state.video);
             if (!state.current()) return;
             if (!state.id) throw Error('Waiting for session');
-            const item = await ApiClient.getItem(user, state.id);
+            const item = await ApiClient.getItem(state.user, state.id);
             if (!state.current() || item.Type !== 'Episode' || !item.SeriesId) return;
             const button = state.button = element('button');
             button.className = 'paper-icon-button-light autoSize';
@@ -175,10 +193,17 @@
                 event.stopPropagation();
                 if (state.current() && !state.dialog?.open) browse(state, item);
             };
-            anchor.before(button);
+            mount(state);
         } catch {
-            setTimeout(() => { if (active === state) active = null; }, 5000);
+            if (!state.current()) return;
+            state.retry = setTimeout(() => {
+                if (state.current()) sync();
+            }, state.delay);
+            state.delay = Math.min(5000, state.delay * 2);
         }
+    }
+    for (const event of ['loadstart', 'loadedmetadata', 'playing']) {
+        document.addEventListener(event, () => watchPlayer(true), true);
     }
     document.addEventListener('emptied', event => {
         if (event.target === document.querySelector('video') && active) {
@@ -187,5 +212,22 @@
             active = null;
         }
     }, true);
-    setInterval(sync, 1000);
+    // Watch only the player controls for late creation or replacement.
+    let observed;
+    const observer = new MutationObserver(() => {
+        if (active?.current()) mount(active);
+    });
+    function watchPlayer(mediaEvent = false) {
+        const page = document.querySelector('#videoOsdPage:not(.hide)');
+        if (page !== observed) {
+            observer.disconnect();
+            observed = page;
+            if (page) observer.observe(page, { childList: true, subtree: true });
+        }
+        if (mediaEvent || !active?.current()) return sync();
+        else mount(active);
+    }
+    document.addEventListener('viewshow', watchPlayer, true);
+    setInterval(watchPlayer, 1000);
+    watchPlayer();
 })(window.JellyfinEnhanced);

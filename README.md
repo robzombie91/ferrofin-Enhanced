@@ -1,6 +1,6 @@
 # Ferrofin Enhanced
 
-The catalog offers **0.8.5 preview**. The [0.8.5 release](BATCH-0.8.5.md) adds Franchise Organizer watch orders to the web player.
+The catalog offers **0.8.6 preview**. The [0.8.6 release](BATCH-0.8.6.md) updates the dashboard and web client branding and credits the original plugin author.
 
 ## Install from the Ferrofin plugin catalog
 
@@ -14,7 +14,7 @@ The catalog offers **0.8.5 preview**. The [0.8.5 release](BATCH-0.8.5.md) adds F
 3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
 4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
 
-For manual installation, download the [0.8.5 WASM](artifacts/0.8.5/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.5/SHA256SUMS) or [ZIP](artifacts/0.8.5/ferrofin-enhanced-0.8.5.zip), then follow [Install and check](#install-and-check).
+For manual installation, download the [0.8.6 WASM](artifacts/0.8.6/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.6/SHA256SUMS) or [ZIP](artifacts/0.8.6/ferrofin-enhanced-0.8.6.zip), then follow [Install and check](#install-and-check).
 
 ## In-player episode preview
 

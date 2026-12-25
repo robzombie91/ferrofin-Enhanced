@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.3",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/9ec09f0672f9b11e5c475ac9154665b59ddf760b/artifacts/0.8.3/ferrofin_enhanced.wasm",
+        "checksum": "f628cd5accc9d29c0b383ed01e9ec781",
+        "sha256": "2f735450733452ddceb996561dc0eac7965409c10cc0aa83debd48730c3b00c3",
+        "timestamp": "2026-12-25T16:27:29Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Fixes rapid episode switching when the current playback item is missing or stale. Restart Ferrofin and reload the web client after updating."
+      },
+      {
         "version": "0.8.2",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/47af4df91d26d9c2c55a6549a754b29dcb2040e9/artifacts/0.8.2/ferrofin_enhanced.wasm",

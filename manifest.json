@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.5",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/6ffb3f99d8a87bb13f12972d8a774c0a3d4d9553/artifacts/0.8.5/ferrofin_enhanced.wasm",
+        "checksum": "c10ec6848a5f2a0f3e48537dde58f1e3",
+        "sha256": "cbcc4d0a5435cdfc34823d8bcc2d4396d02c072c6146bd557a877cbf742f698b",
+        "timestamp": "2026-12-25T16:40:27Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Browse Franchise Organizer watch orders and Next Up from the web player during movies and episodes. Includes an independent viewer toggle under Playback. Restart Ferrofin and reload the web client after updating."
+      },
+      {
         "version": "0.8.4",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/c9da3ce85a13d6f4f638bc5445d94ef480a8645e/artifacts/0.8.4/ferrofin_enhanced.wasm",

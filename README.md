@@ -1,6 +1,6 @@
 # Ferrofin Enhanced
 
-The catalog offers **0.8.2 preview**. The [0.8.2 release](BATCH-0.8.2.md) adds an in-player episode browser and a per-viewer toggle.
+The catalog offers **0.8.3 preview**. The [0.8.3 release](BATCH-0.8.3.md) fixes repeated episode switches in the web player.
 
 ## Install from the Ferrofin plugin catalog
 
@@ -14,7 +14,7 @@ The catalog offers **0.8.2 preview**. The [0.8.2 release](BATCH-0.8.2.md) adds a
 3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
 4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
 
-For manual installation, download the [0.8.2 WASM](artifacts/0.8.2/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.2/SHA256SUMS) or [ZIP](artifacts/0.8.2/ferrofin-enhanced-0.8.2.zip), then follow [Install and check](#install-and-check).
+For manual installation, download the [0.8.3 WASM](artifacts/0.8.3/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.3/SHA256SUMS) or [ZIP](artifacts/0.8.3/ferrofin-enhanced-0.8.3.zip), then follow [Install and check](#install-and-check).
 
 ## In-player episode preview
 

@@ -17,8 +17,10 @@
             type: 'GET', dataType: 'json',
             url: ApiClient.getUrl('/Sessions', { ControllableByUserId: state.user })
         });
+        // A late stop from the previous stream can clear NowPlayingItem after
+        // PlayNow. Identify the session by viewer and device across switches.
         const matches = sessions.filter(s => s.DeviceId === device &&
-            norm(s.UserId) === norm(state.user) && norm(s.NowPlayingItem?.Id) === state.id);
+            norm(s.UserId) === norm(state.user));
         if (matches.length !== 1 || !matches[0].Id) throw Error('Ambiguous session');
         if (!valid()) return;
         await ApiClient.ajax({

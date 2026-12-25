@@ -256,6 +256,8 @@ mod policy_tests {
         data["SelectedFontSizePresetIndex"] = json!(1);
         reconcile(&mut data, &policy, 1);
         assert_eq!(data["SelectedFontSizePresetIndex"], 1);
-        assert_eq!(user_defaults(&cfg, None).as_object().unwrap().len(), 98);
+        let defaults = user_defaults(&cfg, None);
+        assert_eq!(defaults["EpisodePreviewEnabled"], true);
+        assert_eq!(defaults.as_object().unwrap().len(), 99);
     }
 }

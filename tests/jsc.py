@@ -29,7 +29,7 @@ def evaluate(ctx, source):
 for name, args, functions in [
     ('browser', ['bundle.py'], ['test']),
     ('dashboard', ['bundle.py', '--dashboard'], ['test']),
-    ('packed client', ['port.py'], ['integration', 'testButton']),
+    ('packed client', ['port.py'], ['integration', 'testButton', 'previewTest']),
 ]:
     ctx = bind('JSGlobalContextCreate', P, P)(None)
     script = subprocess.check_output([sys.executable, '-B', str(Path('tests') / args[0]), *args[1:]], text=True)

@@ -1,6 +1,6 @@
 # Ferrofin Enhanced
 
-The catalog offers **0.8.1 preview**. The [0.8.1 release](BATCH-0.8.1.md) includes fixes for maintenance recovery, storage limits, Arr history and scheduled tasks.
+The catalog offers **0.8.2 preview**. The [0.8.2 release](BATCH-0.8.2.md) adds an in-player episode browser and a per-viewer toggle.
 
 ## Install from the Ferrofin plugin catalog
 
@@ -14,7 +14,13 @@ The catalog offers **0.8.1 preview**. The [0.8.1 release](BATCH-0.8.1.md) includ
 3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
 4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
 
-For manual installation, download the [0.8.1 WASM](artifacts/0.8.1/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.1/SHA256SUMS) or [ZIP](artifacts/0.8.1/ferrofin-enhanced-0.8.1.zip), then follow [Install and check](#install-and-check).
+For manual installation, download the [0.8.2 WASM](artifacts/0.8.2/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.2/SHA256SUMS) or [ZIP](artifacts/0.8.2/ferrofin-enhanced-0.8.2.zip), then follow [Install and check](#install-and-check).
+
+## In-player episode preview
+
+During episode playback, select **Episodes** beside the web player’s settings button. Choose a season to see thumbnails, descriptions, runtime and watched status. Select an episode to play it from its saved position. The browser uses the signed-in viewer’s library and requires a matching local playback session to switch episodes.
+
+This feature is enabled by default in the local build. Each viewer can turn off **In-player episode preview** beside the automatic picture-in-picture setting in Jellyfin Enhanced. Inspired by [Namo2’s InPlayerEpisodePreview](https://github.com/Namo2/InPlayerEpisodePreview).
 
 ## Port status
 
@@ -149,6 +155,19 @@ On systems with JavaScriptCore GTK 6, run `python3 -B tests/jsc.py` to check bot
 
 The build packages the vendored files offline with Python's standard library. Cargo needs its dependencies once. No C# runtime is required. The output is dist/ferrofin_enhanced.wasm. The web/ directory and earlier browser tests are legacy 0.2 material. The old profile API is retained for compatibility. The current client comes from upstream/ and port/.
 
+## Recover catalog updates after a manual install
+
+[Ferrofin 1.6.1 checks for a GUID-named module](https://github.com/mangoleaf/ferrofin/blob/v1.6.1/crates/ferrofin-core/src/plugin_manager.rs#L1670-L1681) before upgrading an already loaded plugin. If the only installed copy is `ferrofin_enhanced.wasm`, rename it once in the active plugin directory. Leave the state and configuration files in place. If both filenames exist, stop and check which copy is active before changing anything.
+
+On the example Docker host, run this when playback is idle, then retry the catalog update and restart again after a successful install.
+
+```sh
+cd /mnt/data/arrstack/ferrofin/data/plugins &&
+sudo mv -n ferrofin_enhanced.wasm 3da0fccd-c298-482a-b70d-d48ed054826b.wasm &&
+test ! -e ferrofin_enhanced.wasm &&
+sudo docker restart ferrofin
+```
+
 ## Install and check
 
 Use a test server first. Back up the installed module and server data before changing versions. Install only one copy of this plugin's GUID in the plugins directory. Stop or restart the server when no one is watching.
@@ -156,7 +175,8 @@ Use a test server first. Back up the installed module and server data before cha
 ```sh
 cd ~/Projects/ferrofin-enhanced
 plugins=/mnt/data/arrstack/ferrofin/data/plugins
-sudo install -m 0644 dist/ferrofin_enhanced.wasm "$plugins/ferrofin_enhanced.wasm"
+test ! -e "$plugins/ferrofin_enhanced.wasm" || exit 1
+sudo install -m 0644 dist/ferrofin_enhanced.wasm "$plugins/3da0fccd-c298-482a-b70d-d48ed054826b.wasm"
 sudo docker restart ferrofin
 sudo docker logs --since 2m ferrofin 2>&1 | grep -Ei 'enhanced|3da0fccd|wasm'
 ```

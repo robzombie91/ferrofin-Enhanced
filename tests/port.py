@@ -6,6 +6,10 @@ import json, re
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp)
     subprocess.run(['python3','-B','port/assets.py',temp,'--dump'],check=True)
+    panel=(root/"js/enhanced/settingspanel/ui-panel-template.js").read_text()
+    assert panel.count("episodePreviewToggle")==1 and "github.com/Namo2/InPlayerEpisodePreview" in panel
+    assert "episodePreviewEnabled" in (root/"js/enhanced/settingspanel/ui-panel-settings.js").read_text()
+    print(Path('tests/episode-preview.js').read_text().replace('// PLAYER', (root/'js/enhanced/player/now-playing.js').read_text()))
     html=(root/'@Jellyfin Enhanced').read_text()
     server=(root/'js/enhanced/admintags/sections/server.js').read_text()
     engine=(root/'Configuration/jeAdmin.js').read_text()

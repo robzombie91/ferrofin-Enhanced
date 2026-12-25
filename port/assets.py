@@ -29,6 +29,22 @@ def library_adapter(path, source):
 
 def content(path):
     source=path.read_text(encoding='utf-8-sig')
+    if path==root/'js/enhanced/config.js':
+        source=source.replace('autoPipEnabled: false,', 'autoPipEnabled: false, episodePreviewEnabled: true,', 1)
+    if path==root/'js/enhanced/settingspanel/ui-panel-template.js':
+        # Match the surrounding playback controls, including theme colors.
+        start=source.rindex('<div style="margin-bottom:', 0, source.index('id="autoPipToggle"'))
+        end=source.index('</label>', start)
+        end=source.index('</div>', end)+6
+        toggle=source[start:end].replace('autoPipToggle','episodePreviewToggle').replace('autoPipEnabled','episodePreviewEnabled')
+        toggle=toggle.replace("${JE.t('panel_settings_auto_pip')}", 'In-player episode preview')
+        toggle=toggle.replace("${JE.t('panel_settings_auto_pip_desc')}", 'Browse seasons and play episodes from the player. Inspired by <a href="https://github.com/Namo2/InPlayerEpisodePreview" target="_blank" rel="noopener noreferrer">Namo2’s InPlayerEpisodePreview</a>.')
+        source=source[:end]+'\n'+toggle+source[end:]
+    if path==root/'js/enhanced/settingspanel/ui-panel-settings.js':
+        i=source.index("addSettingToggleListener('autoPipToggle'")
+        source=source[:i]+"addSettingToggleListener('episodePreviewToggle', 'episodePreviewEnabled', 'panel_settings_ui_rating_tags_scope_episodes');\n        "+source[i:]
+    if path==root/'js/enhanced/player/now-playing.js':
+        source += '\n' + Path('port/episode-preview.js').read_text()
     if path==root/'js/enhanced/admintags/sections/server.js':
         source=source.replace("            { id: 'tagCacheExcludeLibraries'", """            { id: 'tagCacheViewerMode', key: 'TagCacheViewerMode', type: 'switch', label: 'Personal tag snapshots', desc: 'Unrestricted users can load their own library pages. Protected titles are omitted when Spoiler Guard is on. Excluded libraries are skipped.' },
             { id: 'tagCacheBudgetMiB', key: 'TagCacheBudgetMiB', type: 'number', min: 1, max: 16, fallback: 2, label: 'Snapshot limit (MiB)', desc: 'Leave space for two snapshots and other settings. Raise the Ferrofin plugin state quota before increasing this limit.' },

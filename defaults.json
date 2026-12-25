@@ -38,6 +38,7 @@
   "AutoPauseEnabled": true,
   "AutoResumeEnabled": false,
   "AutoPipEnabled": false,
+  "EpisodePreviewEnabled": true,
   "AutoSkipIntro": false,
   "AutoSkipOutro": false,
   "AutoSkipRecap": false,

@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.2",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/47af4df91d26d9c2c55a6549a754b29dcb2040e9/artifacts/0.8.2/ferrofin_enhanced.wasm",
+        "checksum": "02b4fd36587c4ed02606f16efdecad9b",
+        "sha256": "73af91df0db7c1f66afb6925e2e60dd7c21e9e1adc7db73307cdea1362632fb0",
+        "timestamp": "2026-12-25T16:18:53Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Adds an in-player episode browser with season selection, thumbnails, watched status and resume playback. Enabled by default with a per-viewer toggle. Inspired by Namo2’s InPlayerEpisodePreview. Live playback validation is pending."
+      },
+      {
         "version": "0.8.1",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/75abd4cc922ef5bf129e38982dc09b6b1a5df50a/artifacts/0.8.1/ferrofin_enhanced.wasm",

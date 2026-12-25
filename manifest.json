@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.4",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/c9da3ce85a13d6f4f638bc5445d94ef480a8645e/artifacts/0.8.4/ferrofin_enhanced.wasm",
+        "checksum": "bfe4970892cb21482da9f0dd59c70442",
+        "sha256": "1366ff720478eac250ab7f09654fc8c1fa5b3ae7c17c639f4e132d0b7c734902",
+        "timestamp": "2026-12-25T16:30:55Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Reduces the delay before the Episodes button appears and restores it when the player rebuilds its toolbar. Restart Ferrofin and reload the web client after updating."
+      },
+      {
         "version": "0.8.3",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/9ec09f0672f9b11e5c475ac9154665b59ddf760b/artifacts/0.8.3/ferrofin_enhanced.wasm",

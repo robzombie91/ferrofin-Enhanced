@@ -3,6 +3,7 @@
   "AutoResumeEnabled": "AutoResumeEnabled",
   "AutoPipEnabled": "AutoPipEnabled",
   "EpisodePreviewEnabled": "EpisodePreviewEnabled",
+  "FranchisePreviewEnabled": "FranchisePreviewEnabled",
   "LongPress2xEnabled": "LongPress2xEnabled",
   "SubtitleSyncButtonEnabled": "SubtitleSyncButtonEnabled",
   "PipButtonEnabled": "PipButtonEnabled",

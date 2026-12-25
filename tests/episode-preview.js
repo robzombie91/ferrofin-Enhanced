@@ -1,5 +1,5 @@
 {
-    const window = { JellyfinEnhanced: {currentSettings:{episodePreviewEnabled:false}} };
+    const window = { JellyfinEnhanced: {currentSettings:{episodePreviewEnabled:false,franchisePreviewEnabled:false}} };
     let button, dialog, sent, ambiguous = true;
     const events = {};
     let changed, toolbar = false, retry, attempts = 0;
@@ -19,7 +19,10 @@
         addEventListener(name, fn) { events[name] = fn; },
         querySelector: q => q === 'video' ? video : q.includes('Settings') && !toolbar ? null : anchor,
         body: { append(node) { dialog = node; } },
-        createElement: () => ({
+        createElement: tag => ({
+            querySelectorAll() { return []; },
+            tag, prepend(node) { this.children.unshift(node); },
+            after(...nodes) { this.following = nodes; },
             remove() {}, children: [], setAttribute(k,v) { this[k] = v; },
             append(...nodes) {
                 this.children.push(...nodes);
@@ -27,7 +30,7 @@
             },
             replaceChildren() { this.children = []; },
             get childElementCount() { return this.children.length; },
-            querySelector() { return this.children.find(c => c['aria-current']); },
+            querySelector(q) { if (q === 'strong') return this.children.find(c => c.tag === q); return this.children.find(c => c['aria-current']); },
             scrollIntoView() {}, showModal() { this.open = true; }, close() { this.open = false; }
         })
     };
@@ -49,7 +52,7 @@
     };
     // PLAYER
     async function previewTest() {
-        window.JellyfinEnhanced.currentSettings = {episodePreviewEnabled:false};
+        window.JellyfinEnhanced.currentSettings = {episodePreviewEnabled:false,franchisePreviewEnabled:false};
         await events.loadstart();
         if (button) throw Error("Disabled preview visible");
         window.JellyfinEnhanced.currentSettings.episodePreviewEnabled = true;
@@ -97,6 +100,77 @@
             await rows.children[0].onclick();
             if (sent?.args.itemIds !== target || dialog.open) throw Error('Repeated switch failed');
         }
+        const flush = async () => { for (let i=0; i<20; i++) await Promise.resolve(); };
+        const settings = window.JellyfinEnhanced.currentSettings;
+        settings.franchisePreviewEnabled = true;
+        const ajax = ApiClient.ajax;
+        let missing = false, lastPage;
+        const movie = {Id:next, Type:'Movie', Name:'Film', UserData:{PlaybackPositionTicks:987}};
+        const entry = {Index:51, Item:movie};
+        ApiClient.ajax = async args => {
+            const {path, args:query} = args.url;
+            if (!path.startsWith('Plugins/d89ae449-6231-413b-b41c-3b68a8d851ca/web/')) return ajax(args);
+            if (missing) throw Error('Organizer disabled');
+            if (path.endsWith('/LibraryEntries')) return {Franchises:[
+                {FranchiseId:'other', Members:['unrelated']},
+                {FranchiseId:'first', Name:'Saga', Members:['series', next]},
+                {FranchiseId:'second', Name:'Crossover', Members:['series']}
+            ]};
+            if (path.endsWith('/Views')) return [{Id:'v1', Name:'One'}, {Id:'v2', Name:'Two'}];
+            if (path.includes('/Preferences/')) return JSON.stringify({ViewId:'v2', Mode:'manual'});
+            if (path.endsWith('/Outline')) return {Revision:'r1', Entries:[{ItemId:id,Index:50}]};
+            if (path.endsWith('/Next')) return JSON.stringify(entry);
+            if (path.endsWith('/Timeline')) {
+                lastPage = args.url;
+                return {TotalRecordCount:52, Items:[{Index:50,Item:{Id:id,Name:'Special'}}, entry]};
+            }
+            return {};
+        };
+        await events.loadstart();
+        await flush();
+        button.onclick({stopPropagation() {}});
+        await flush();
+        const [,head,,items] = dialog.children;
+        const picker = head.children[0];
+        if (picker.children.length !== 3 || picker.value !== '') throw Error('Wrong franchise membership');
+        picker.value = 'second';
+        await picker.onchange();
+        if (!lastPage.path.endsWith('second/Views/v2/Timeline') || lastPage.args.order !== 'manual' ||
+            lastPage.args.startIndex !== 50 || lastPage.args.ifRevision !== 'r1' || !items.querySelector())
+            throw Error('Saved view or current page missing');
+        const [controls, shortcut] = head.following;
+        const [view, mode] = controls.children;
+        view.value = 'v1';
+        mode.value = 'chronological';
+        await mode.onchange();
+        if (!lastPage.path.endsWith('second/Views/v1/Timeline') || lastPage.args.order !== mode.value)
+            throw Error('Order change failed');
+        picker.value = '';
+        await picker.onchange();
+        if (!controls.hidden || items.childElementCount !== 1) throw Error('Season restore failed');
+        picker.value = 'first';
+        await picker.onchange();
+        sent = null;
+        await shortcut.children[0].onclick();
+        if (sent?.args.itemIds !== next || sent.args.startPositionTicks !== 987) throw Error('Next Up resume failed');
+        settings.episodePreviewEnabled = false;
+        video.src = '/Videos/' + next + '/stream';
+        const getItem = ApiClient.getItem;
+        ApiClient.getItem = async () => movie;
+        await events.loadstart();
+        await flush();
+        if (button.title !== 'Franchise') throw Error('Missing movie button');
+        button.onclick({stopPropagation() {}});
+        await flush();
+        if (!dialog.children[3].querySelector()) throw Error('Movie not highlighted');
+        dialog.close();
+        missing = true;
+        settings.episodePreviewEnabled = true;
+        ApiClient.getItem = getItem;
+        video.src = '/Videos/' + id + '/stream';
+        await events.loadstart();
+        await flush();
+        if (button.title !== 'Episodes') throw Error('Optional organizer blocked episodes');
     }
     previewTest().catch(e => globalThis.failure = String(e));
 }

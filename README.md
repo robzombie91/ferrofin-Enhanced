@@ -1,6 +1,6 @@
 # Ferrofin Enhanced
 
-The catalog offers **0.8.4 preview**. The [0.8.4 release](BATCH-0.8.4.md) reduces the delay before the Episodes button appears.
+The catalog offers **0.8.5 preview**. The [0.8.5 release](BATCH-0.8.5.md) adds Franchise Organizer watch orders to the web player.
 
 ## Install from the Ferrofin plugin catalog
 
@@ -14,13 +14,19 @@ The catalog offers **0.8.4 preview**. The [0.8.4 release](BATCH-0.8.4.md) reduce
 3. Open **Dashboard → Plugins → Catalog**, search for **Ferrofin Enhanced**, and select **Install**.
 4. Restart Ferrofin and check **Dashboard → Plugins** for the installed version.
 
-For manual installation, download the [0.8.4 WASM](artifacts/0.8.4/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.4/SHA256SUMS) or [ZIP](artifacts/0.8.4/ferrofin-enhanced-0.8.4.zip), then follow [Install and check](#install-and-check).
+For manual installation, download the [0.8.5 WASM](artifacts/0.8.5/ferrofin_enhanced.wasm), [checksum](artifacts/0.8.5/SHA256SUMS) or [ZIP](artifacts/0.8.5/ferrofin-enhanced-0.8.5.zip), then follow [Install and check](#install-and-check).
 
 ## In-player episode preview
 
 During episode playback, select **Episodes** beside the web player’s settings button. Choose a season to see thumbnails, descriptions, runtime and watched status. Select an episode to play it from its saved position. The browser uses the signed-in viewer’s library and requires a matching local playback session to switch episodes.
 
 This feature is enabled by default in the local build. Each viewer can turn off **In-player episode preview** beside the automatic picture-in-picture setting in Jellyfin Enhanced. Inspired by [Namo2’s InPlayerEpisodePreview](https://github.com/Namo2/InPlayerEpisodePreview).
+
+## In-player Franchise Organizer integration
+
+Open the player’s list button while watching a movie or episode in a [Franchise Organizer](https://github.com/robzombie91/ferrofin-franchise-organizer) library card. Select a franchise, pick a view and watch order, or play **Next Up**. The player reads the viewer’s saved preferences and keeps any changes local to the dialog.
+
+The independent **In-player Franchise Organizer integration** toggle is enabled by default under **Jellyfin Enhanced → Playback**. See the [0.8.5 notes](BATCH-0.8.5.md) for matching rules and playback behavior.
 
 ## Port status
 

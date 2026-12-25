@@ -258,6 +258,7 @@ mod policy_tests {
         assert_eq!(data["SelectedFontSizePresetIndex"], 1);
         let defaults = user_defaults(&cfg, None);
         assert_eq!(defaults["EpisodePreviewEnabled"], true);
-        assert_eq!(defaults.as_object().unwrap().len(), 99);
+        assert_eq!(defaults["FranchisePreviewEnabled"], true);
+        assert_eq!(defaults.as_object().unwrap().len(), 100);
     }
 }

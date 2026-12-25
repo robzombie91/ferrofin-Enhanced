@@ -8,6 +8,17 @@
     "overview": "Web client enhancements, media tags, metadata providers and Arr and Seerr integrations for Ferrofin.",
     "versions": [
       {
+        "version": "0.8.6",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/9579a6fdbc84de26bb5c5bb780d993a4fa5ab4af/artifacts/0.8.6/ferrofin_enhanced.wasm",
+        "checksum": "220ddf6b59b98f8cd6d3e94326eabb65",
+        "sha256": "f59862bad6eacac3b3531971d4e535cb4564a62db6993f8a50e7c7616d391198",
+        "timestamp": "2026-12-25T16:50:11Z",
+        "repositoryName": "robzombie91/ferrofin-Enhanced",
+        "repositoryUrl": "https://github.com/robzombie91/ferrofin-Enhanced",
+        "changelog": "Ferrofin Enhanced branding now appears throughout the dashboard and web client. Credits acknowledge Jellyfin Enhanced by n00bcodr. Restart Ferrofin and reload the web client after updating."
+      },
+      {
         "version": "0.8.5",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://raw.githubusercontent.com/robzombie91/ferrofin-Enhanced/6ffb3f99d8a87bb13f12972d8a774c0a3d4d9553/artifacts/0.8.5/ferrofin_enhanced.wasm",
